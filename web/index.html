@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%234a86ff'/%3E%3Ccircle cx='12' cy='12' r='5' fill='%23cfe9ff'/%3E%3C/svg%3E">
+<title>天空陪聊台 · Sky Companion</title>
+<style>
+:root{
+  /* 光遇·晨昏天空：浅蓝 + 云白 + 一点点烛光金 */
+  --bg:#eaf4ff;
+  --bg2:#ffffff;
+  --panel:rgba(255,255,255,.70);
+  --panel2:rgba(255,255,255,.88);
+  --line:rgba(255,255,255,.85);
+  --line2:rgba(150,180,215,.45);
+  --text:#1f3350;
+  --dim:#5b7593;
+  --dim2:#7d93ae;
+  --accent:#5aa6e8;
+  --accent2:#3f8fd6;
+  --ok:#3fb894;
+  --warn:#dd9a3f;
+  --bad:#dd7186;
+  --npc:rgba(255,255,255,.88);
+  --user:rgba(206,232,255,.92);
+  --gold:#ffcf94;
+  --glass:rgba(255,255,255,.62);
+  --shadow:0 10px 30px rgba(126,158,196,.16);
+  --shadow-s:0 4px 14px rgba(126,158,196,.12);
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:
+    radial-gradient(900px 520px at 12% -8%, #d7ebff 0%, rgba(215,235,255,0) 62%),
+    radial-gradient(760px 460px at 92% -4%, #ffe6c9 0%, rgba(255,230,201,0) 58%),
+    radial-gradient(1000px 600px at 78% 108%, #e6e1ff 0%, rgba(230,225,255,0) 60%),
+    linear-gradient(180deg,#eef7ff 0%,#f7fbff 46%,#eef6ff 100%);
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
+  font-size:14px;line-height:1.6;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+/* 很轻的星屑 + 云，纯 CSS，不抢内容 */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 22% 18%, rgba(255,207,148,.55), transparent 60%),
+    radial-gradient(1.4px 1.4px at 71% 12%, rgba(255,255,255,.9), transparent 60%),
+    radial-gradient(1.8px 1.8px at 41% 6%, rgba(160,200,245,.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 86% 30%, rgba(255,255,255,.85), transparent 60%),
+    radial-gradient(1.2px 1.2px at 8% 34%, rgba(160,200,245,.55), transparent 60%),
+    radial-gradient(1.5px 1.5px at 62% 26%, rgba(255,214,170,.5), transparent 60%);
+  opacity:.9;
+}
+button{font-family:inherit;}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:10;
+  display:flex;align-items:center;gap:14px;
+  padding:10px 18px;
+  background:rgba(255,255,255,.66);
+  backdrop-filter:blur(20px) saturate(1.2);
+  border-bottom:1px solid rgba(255,255,255,.9);
+  box-shadow:0 2px 16px rgba(140,170,205,.10);
+  flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:.4px;color:#22405f;}
+.brand .mark{
+  width:26px;height:26px;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%, #fffdf7 0%, #ffe0b0 38%, #8dc2f2 72%, #5aa6e8 100%);
+  box-shadow:0 0 16px rgba(140,195,245,.7),inset 0 0 6px rgba(255,255,255,.9);
+}
+.brand small{color:var(--dim2);font-weight:400;letter-spacing:1px;font-size:11px;}
+.chips{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:999px;
+  background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);
+  box-shadow:var(--shadow-s);
+  color:var(--dim);font-size:12px;white-space:nowrap;
+}
+.chip b{color:var(--text);font-weight:500;}
+.dot{width:7px;height:7px;border-radius:50%;background:#b6c8dd;flex:none;}
+.dot.on{background:var(--ok);box-shadow:0 0 8px rgba(63,184,148,.6);}
+.dot.warn{background:var(--warn);box-shadow:0 0 8px rgba(221,154,63,.55);}
+.dot.off{background:#b6c8dd;}
+
+/* ---------- 主体 ---------- */
+main{
+  flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px;
+  grid-template-rows:minmax(0,1fr);
+  gap:0;overflow:hidden;min-height:0;position:relative;z-index:1;
+}
+.chat-col{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid rgba(255,255,255,.8);}
+.chat-head{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.85);
+  background:linear-gradient(180deg,rgba(255,255,255,.58),rgba(255,255,255,.24));
+  backdrop-filter:blur(8px);
+}
+.chat-head h2{margin:0;font-size:15px;font-weight:600;color:#22405f;}
+.chat-head .sub{color:var(--dim2);font-size:12px;}
+.chat-head .chbtns{display:flex;gap:8px;margin-left:auto;}
+#liveDiag{flex-basis:100%;margin-top:0;opacity:.8;}
+.hkrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+.hkrow .field{margin:0;}
+.iconbtn{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.95);
+  box-shadow:var(--shadow-s);
+  color:var(--dim);border-radius:10px;padding:6px 12px;font-size:12px;cursor:pointer;transition:.15s;
+}
+.iconbtn:hover{color:var(--accent2);border-color:rgba(140,185,235,.7);background:#fff;}
+
+.log{
+  flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:20px 18px 10px;
+  display:flex;flex-direction:column;gap:10px;
+  scroll-behavior:smooth;
+  position:relative;
+  background:
+    radial-gradient(680px 260px at 18% 4%, rgba(214,236,255,.55) 0%, rgba(214,236,255,0) 70%),
+    radial-gradient(520px 220px at 88% 0%, rgba(255,236,208,.45) 0%, rgba(255,236,208,0) 72%),
+    linear-gradient(180deg, rgba(236,247,255,.55) 0%, rgba(255,255,255,.18) 42%, rgba(246,251,255,.35) 100%);
+}
+.log::after{
+  content:"";position:sticky;bottom:-6px;height:26px;margin:0 -18px -12px;
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.55));
+  pointer-events:none;
+}
+.msg{
+  max-width:78%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word;
+  position:relative;
+  background:var(--npc);
+  border:1px solid rgba(196,224,248,.85);
+  box-shadow:var(--shadow-s);
+  backdrop-filter:blur(10px);
+  align-self:flex-start;border-bottom-left-radius:6px;
+  color:#21374f;
+}
+.msg.user{
+  background:linear-gradient(180deg,rgba(214,236,255,.95),rgba(196,226,255,.95));
+  border-color:rgba(255,255,255,.9);
+  align-self:flex-end;border-bottom-right-radius:6px;border-bottom-left-radius:16px;
+  color:#1b3350;
+}
+.msg.game{
+  align-self:flex-start;
+  background:linear-gradient(180deg,rgba(224,250,240,.9),rgba(212,246,234,.85));
+  border:1px dashed rgba(80,180,150,.45);
+  color:#245c49;font-size:13px;max-width:86%;border-radius:14px;box-shadow:none;
+}
+.msg.system,.msg.info{
+  align-self:center;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7);
+  color:var(--dim2);font-size:12px;max-width:90%;text-align:center;padding:5px 12px;border-radius:999px;box-shadow:none;
+}
+.msg.error{
+  background:rgba(255,232,235,.92);border:1px solid rgba(221,113,134,.4);color:#a53a4e;
+  align-self:flex-start;font-size:13px;
+}
+.msg .who{font-size:11px;color:var(--dim2);margin-bottom:3px;letter-spacing:.5px;}
+.msg .acts{display:flex;gap:6px;margin-top:8px;opacity:0;transition:opacity .15s;}
+.msg:hover .acts{opacity:1;}
+.msg .acts button{
+  background:rgba(255,255,255,.85);border:1px solid rgba(150,185,220,.5);color:var(--dim);
+  border-radius:8px;font-size:11px;padding:2px 9px;cursor:pointer;
+}
+.msg .acts button:hover{color:var(--accent2);border-color:var(--accent);}
+.msg.streaming::after{content:"▍";color:var(--accent);animation:blink 1s steps(2) infinite;}
+@keyframes blink{50%{opacity:0}}
+
+.msg.warn{
+  align-self:center;background:rgba(255,244,228,.95);border:1px solid rgba(221,154,63,.32);
+  color:#8d5a17;font-size:12px;max-width:92%;border-radius:12px;text-align:center;box-shadow:none;
+}
+.tag-sent{
+  display:inline-block;margin-top:8px;font-size:11px;color:#2f7f65;
+  border:1px solid rgba(63,184,148,.35);background:rgba(63,184,148,.10);
+  border-radius:999px;padding:1px 9px;
+}
+.tag-sent.no{color:#9a6a1f;border-color:rgba(221,154,63,.35);background:rgba(221,154,63,.10);}
+.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);}
+.legend .lg{display:inline-flex;align-items:center;gap:6px;}
+.legend .lg i{width:8px;height:8px;border-radius:3px;display:inline-block;}
+.legend .you i{background:#57c9a5;}
+.legend .npc i{background:#6bb4ea;}
+.legend .you{color:#3f8a72;}
+.legend .npc{color:#3b78a8;}
+.legend b{color:#22405f;font-weight:600;}
+.legend .arrow{color:var(--dim2);}
+.onboard{padding:26px 18px 8px;}
+.ob-card{
+  border:1px solid rgba(255,255,255,.95);
+  background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.56));
+  backdrop-filter:blur(16px);
+  border-radius:20px;padding:20px 24px;max-width:760px;box-shadow:var(--shadow);
+}
+.ob-card h3{margin:0 0 10px;font-size:16px;color:#22405f;}
+.ob-card .ob-line{margin:0 0 14px;color:var(--dim);font-size:13px;line-height:1.8;}
+.ob-card .ob-line b{color:var(--accent2);font-weight:600;}
+.ob-card ol{margin:0 0 12px;padding-left:20px;color:var(--dim);font-size:13px;line-height:2;}
+.ob-card ol li b{color:var(--text);}
+.ob-card .ob-tip{margin:0;color:var(--dim2);font-size:12px;}
+
+/* ---------- 输入区 ---------- */
+.composer{
+  border-top:1px solid rgba(255,255,255,.9);padding:12px 16px 14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.72));
+  backdrop-filter:blur(12px);
+}
+.comp-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;}
+.comp-head .comp-title{font-size:12.5px;color:var(--accent2);font-weight:600;}
+.comp-head .comp-sub{font-size:12px;color:var(--dim2);}
+.composer textarea{
+  width:100%;min-height:62px;max-height:160px;resize:vertical;
+  background:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.95);border-radius:14px;
+  color:var(--text);padding:11px 13px;font-size:14px;line-height:1.6;outline:none;font-family:inherit;
+  box-shadow:inset 0 1px 3px rgba(140,170,205,.12);
+}
+.composer textarea:focus{border-color:rgba(90,166,232,.75);box-shadow:0 0 0 3px rgba(90,166,232,.14);}
+.composer .row{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap;}
+.switch{display:inline-flex;align-items:center;gap:7px;color:var(--dim);font-size:12.5px;cursor:pointer;user-select:none;}
+.switch input{appearance:none;width:36px;height:20px;border-radius:10px;background:rgba(176,196,218,.7);position:relative;cursor:pointer;transition:.2s;flex:none;}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:.2s;}
+.switch input:checked{background:linear-gradient(90deg,#8ec3f0,#5aa6e8);}
+.switch input:checked::after{left:18px;}
+.btn{
+  background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.95);color:#2b4a6b;
+  border-radius:12px;padding:8px 15px;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap;
+  box-shadow:var(--shadow-s);
+}
+.btn:hover{border-color:rgba(120,175,230,.7);background:#fff;transform:translateY(-1px);}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.btn.primary{
+  background:linear-gradient(135deg,#a6d4ff 0%,#6fb0ea 55%,#5aa6e8 100%);
+  border-color:rgba(255,255,255,.9);color:#0f3155;font-weight:600;
+  box-shadow:0 8px 22px rgba(110,170,235,.35);
+}
+.btn.primary:hover{filter:brightness(1.06);}
+.btn.ghost{background:transparent;box-shadow:none;}
+.hint{margin-left:auto;color:var(--dim2);font-size:12px;}
+
+/* ---------- 侧栏 ---------- */
+.side{
+  display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden;
+  border-left:1px solid rgba(150,180,215,.22);
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.78));
+  backdrop-filter:blur(14px);
+}
+.tabs{display:flex;gap:4px;padding:10px 10px 0;border-bottom:1px solid rgba(255,255,255,.9);overflow-x:auto;flex:none;}
+.tabs button{
+  flex:1;background:transparent;border:0;border-bottom:2px solid transparent;
+  color:var(--dim);padding:8px 6px;font-size:13px;cursor:pointer;white-space:nowrap;border-radius:10px 10px 0 0;
+}
+.tabs button:hover{color:var(--accent2);background:rgba(255,255,255,.4);}
+.tabs button.active{color:var(--accent2);border-bottom-color:var(--accent);font-weight:600;background:rgba(255,255,255,.6);}
+.panels{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:18px 16px 80px;scroll-behavior:smooth;}
+.panel{display:none;}
+.panel.active{display:block;}
+.panel h3{margin:0 0 4px;font-size:15px;font-weight:600;color:#22405f;}
+.panel .desc{color:var(--dim2);font-size:12px;margin:0 0 16px;line-height:1.7;}
+.field{margin-bottom:15px;}
+.field label{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;margin-bottom:6px;}
+.field label .tag{font-size:11px;color:var(--dim2);border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.6);border-radius:6px;padding:0 6px;}
+input[type=text],input[type=password],input[type=number],select,textarea{
+  width:100%;background:rgba(255,255,255,.92);border:1px solid rgba(255,255,255,.95);border-radius:12px;
+  color:var(--text);padding:9px 12px;font-size:13px;outline:none;font-family:inherit;
+  box-shadow:inset 0 1px 2px rgba(140,170,205,.10);
+}
+input:focus,textarea:focus,select:focus{border-color:rgba(90,166,232,.75);box-shadow:0 0 0 3px rgba(90,166,232,.12);}
+textarea{resize:vertical;line-height:1.65;}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#7d93ae 50%),linear-gradient(135deg,#7d93ae 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px;}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;cursor:pointer;}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:3px;
+  background:linear-gradient(90deg,rgba(120,190,240,.9),rgba(180,215,245,.85));
+  box-shadow:inset 0 1px 2px rgba(120,150,190,.25);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%,#ffffff,#dfefff 45%,#7fbcf0 100%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 2px 6px rgba(90,140,200,.45),0 0 0 3px rgba(160,210,250,.35);
+}
+input[type=range]:focus{outline:none;}
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px;}
+.presets button{
+  background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);color:var(--dim);
+  border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer;transition:.15s;box-shadow:var(--shadow-s);
+}
+.presets button:hover{color:var(--accent2);border-color:rgba(120,175,230,.6);}
+.presets button.on{background:rgba(90,166,232,.16);border-color:rgba(90,166,232,.65);color:var(--accent2);font-weight:600;}
+.rangeRow{display:flex;align-items:center;gap:10px;}
+.rangeRow input[type=range]{flex:1;}
+.rangeRow b{min-width:44px;text-align:right;color:var(--accent2);font-weight:500;font-size:12px;}
+
+.note{
+  background:rgba(232,244,255,.85);border:1px solid rgba(150,195,235,.45);
+  border-radius:14px;padding:10px 13px;color:#31597c;font-size:12px;line-height:1.7;margin-bottom:16px;
+}
+.note.warn{background:rgba(255,246,232,.9);border-color:rgba(221,154,63,.35);color:#8a5a1a;}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(150,180,215,.35),transparent);margin:18px 0;}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap;}
+.smallbtn{
+  background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);color:var(--dim);border-radius:10px;
+  padding:5px 10px;font-size:12px;cursor:pointer;transition:.15s;box-shadow:var(--shadow-s);
+}
+.smallbtn:hover{color:var(--accent2);border-color:rgba(120,175,230,.6);}
+
+/* 世界书卡片 */
+.book-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.book-head h3{margin:0;}
+.book-head .rowbtns{margin-left:auto;}
+.entry{
+  background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.95);border-radius:16px;
+  padding:12px 13px;margin-bottom:12px;box-shadow:var(--shadow-s);
+}
+.entry.off{opacity:.6;}
+.entry .ehead{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.entry .ehead input[type=text]{flex:1;padding:6px 9px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none;}
+.entry .ehead input[type=text]:focus{border-color:rgba(90,166,232,.6);background:rgba(255,255,255,.9);}
+.entry .ehead .del{background:transparent;border:0;color:var(--dim2);cursor:pointer;font-size:13px;padding:2px 4px;}
+.entry .ehead .del:hover{color:var(--bad);}
+.entry .crow .prwrap{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+.entry .crow{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;}
+.entry .crow input[type=text]{flex:1;min-width:120px;padding:5px 9px;font-size:12px;}
+.entry .crow input[type=number]{width:62px;padding:5px 6px;font-size:12px;}
+.entry .crow .switch{font-size:11.5px;}
+.entry textarea{font-size:12.5px;padding:8px 10px;min-height:56px;background:rgba(247,251,255,.9);}
+.kw{color:var(--dim2);font-size:11.5px;}
+.stat-line{display:flex;gap:10px;align-items:baseline;padding:9px 12px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);border-radius:12px;margin:6px 0;font-size:12.5px;color:var(--dim);line-height:1.5;}
+.stat-line .k{color:#2f5876;font-weight:600;min-width:52px;flex:0 0 auto;}
+.res-line{padding:5px 8px;border-left:2px solid rgba(90,166,232,.7);margin:6px 0;color:var(--dim);font-size:12px;background:rgba(255,255,255,.6);border-radius:0 8px 8px 0;}
+
+/* 看屏 */
+.shotWrap{position:relative;border:1px solid rgba(255,255,255,.95);border-radius:14px;overflow:hidden;background:rgba(240,247,255,.85);margin-bottom:12px;box-shadow:var(--shadow-s);}
+.shotWrap img{width:100%;display:block;min-height:90px;object-fit:contain;}
+.shotWrap .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim2);font-size:12px;text-align:center;padding:10px;}
+pre.out{
+  background:rgba(247,251,255,.92);border:1px solid rgba(255,255,255,.95);border-radius:12px;padding:11px;
+  font-size:12px;color:#3b5c7d;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;
+  font-family:Consolas,"Cascadia Mono",monospace;line-height:1.6;margin:8px 0 0;
+}
+.clients{margin:2px 0 12px;}
+.clients .crow{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.85);border:1px solid rgba(160,195,225,.45);margin-bottom:6px;font-size:12px;color:#2f4a66;cursor:pointer;}
+.clients .crow:hover{border-color:rgba(140,185,235,.8);background:#fff;}
+.clients .crow.cur{border-color:#54d6a8;box-shadow:0 0 0 1px rgba(84,214,168,.35) inset;}
+.clients .ctag{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:8px;background:rgba(214,236,255,.8);color:#2c5378;}
+.clients .ctag.gj{background:rgba(255,238,214,.9);color:#8a5f2a;}
+.clients .cnow{margin-left:auto;font-size:11px;color:#2f9c72;}
+.clients .cempty{font-size:12px;color:#8aa0b8;}
+.rxhelp{border:1px solid rgba(140,175,215,.45);background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(240,248,255,.9));border-radius:12px;padding:10px 13px;margin:0 0 12px;font-size:12px;line-height:1.7;color:#33506b;}
+.rxhelp p{margin:0 0 7px;}
+.rxhelp code{background:rgba(216,232,247,.85);border-radius:5px;padding:1px 5px;font-size:11.5px;color:#23425f;}
+.rxprobe{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-top:10px;}
+.rxprobe .kw{white-space:nowrap;}
+.rxprobe input{width:100%;min-width:0;padding:6px 10px;font-size:12px;border:1px solid rgba(160,190,220,.6);border-radius:9px;background:#fff;color:#22405f;}
+.rxprobe select{width:auto;max-width:160px;padding:6px 8px;font-size:12px;border-radius:9px;background:#fff;}
+.rxprobe button{white-space:nowrap;}
+.rxout{margin-top:8px;font-size:12px;color:#4a6a8c;line-height:1.7;}
+.rxout .rout{display:block;margin-top:4px;padding:6px 9px;border-radius:9px;background:rgba(214,236,255,.55);color:#22405f;white-space:pre-wrap;word-break:break-all;}
+.rxout .rno{color:#8a6d3b;}
+.rxout .rerr{color:#b4453c;}
+.firstrun{border:1px solid rgba(140,175,215,.35);background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(238,247,255,.92));border-radius:14px;padding:12px 14px;margin:0 0 14px;box-shadow:0 6px 18px rgba(110,150,200,.10);}
+.firstrun .obHead{display:flex;align-items:center;gap:10px;font-size:13px;color:#2c4a6b;margin-bottom:10px;}
+.obStep{display:flex;align-items:flex-start;gap:10px;padding:8px 0;}
+.obDot{width:20px;height:20px;border-radius:50%;background:#dbe8f6;color:#4a6a8c;font-size:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px;}
+.obDot.ok{background:#7fc49a;color:#fff;}
+.obBody{display:flex;flex-direction:column;min-width:0;flex:1;}
+.obBody b{font-size:12.5px;color:#26405c;}
+.shotGrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.shotThumb{width:104px;border-radius:10px;overflow:hidden;border:1px solid rgba(120,150,190,.28);background:#fff;cursor:zoom-in;box-shadow:0 2px 8px rgba(90,120,160,.10);}
+.shotThumb img{display:block;width:104px;height:64px;object-fit:cover;}
+.shotThumb .ts{display:block;font-size:10px;color:#6b7f99;padding:3px 5px;text-align:center;letter-spacing:.2px;}
+.shotView{position:fixed;inset:0;background:rgba(18,28,44,.72);display:none;align-items:center;justify-content:center;z-index:60;}
+.shotView.show{display:flex;}
+.shotView img{max-width:92vw;max-height:86vh;border-radius:12px;box-shadow:0 16px 50px rgba(0,0,0,.35);}
+.shotView .close{position:absolute;top:18px;right:22px;font-size:12px;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);padding:6px 14px;border-radius:999px;cursor:pointer;}
+.toast{
+  position:fixed;right:22px;bottom:22px;left:auto;transform:translateY(12px);
+  background:rgba(255,255,255,.95);border:1px solid rgba(255,255,255,1);color:#22405f;
+  padding:9px 17px;border-radius:14px;font-size:13px;opacity:0;pointer-events:none;
+  transition:.22s;z-index:50;box-shadow:0 12px 34px rgba(120,150,190,.35);max-width:80vw;
+  backdrop-filter:blur(12px);
+}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.bad{border-color:rgba(221,113,134,.5);background:rgba(255,240,242,.95);color:#a53a4e;}
+
+/* 滚动条：浅底上要真的看得见 */
+::-webkit-scrollbar{width:11px;height:11px;}
+::-webkit-scrollbar-track{background:rgba(232,241,252,.55);border-radius:8px;}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(140,180,225,.85),rgba(110,160,215,.85));border-radius:8px;border:2px solid rgba(245,250,255,.9);}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(110,165,225,1),rgba(80,140,205,1));}
+::-webkit-scrollbar-button{display:none;}
+.log,.panels,pre.out,textarea{scrollbar-color:rgba(120,165,215,.85) rgba(232,241,252,.45);}
+
+@media (max-width:980px){
+  body{overflow:auto;}
+  main{grid-template-columns:1fr;grid-template-rows:none;overflow:visible;}
+  .chat-col{height:70vh;border-right:0;border-bottom:1px solid rgba(255,255,255,.9);}
+  .side{max-height:none;height:auto;overflow:visible;}
+  .panels{overflow:visible;padding-bottom:40px;}
+  .msg{max-width:92%;}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="mark"></span>天空陪聊台 <small>SKY COMPANION</small></div>
+  <span class="chip" style="border-style:dashed;">AI 坐在你这台电脑上，替你控制键盘</span>
+  <div class="chips">
+    <span class="chip"><span class="dot" id="dotWin"></span>窗口 <b id="txtWin">检测中…</b></span>
+    <span class="chip"><span class="dot" id="dotOcr"></span>OCR <b id="txtOcr">—</b></span>
+    <span class="chip"><span class="dot" id="dotApi"></span>模型 <b id="txtApi">未配置</b></span>
+    <span class="chip"><span class="dot" id="dotAuto"></span>自动 <b id="txtAuto">关</b></span>
+  </div>
+  <button class="btn primary" id="btnTopAuto">让小光上线</button>
+</header>
+
+<main>
+  <!-- ============ 左：对话 ============ -->
+  <section class="chat-col">
+    <div class="chat-head">
+      <div class="legend">
+        <span class="lg you"><i></i>你 · 游戏里打的字（读屏读到）</span>
+        <span class="arrow">⇄</span>
+        <span class="lg npc"><i></i><b id="hName">小光</b> · 键盘打进游戏</span>
+      </div>
+      <span class="sub" id="hSub">网页只负责看和调，聊天发生在游戏里</span>
+      <div class="chbtns">
+        <button class="iconbtn" id="btnProbe">为什么没回复</button>
+        <button class="iconbtn" id="btnExport">导出记录</button>
+        <button class="iconbtn" id="btnClear">清空记忆</button>
+      </div>
+      <span class="sub" id="liveDiag"></span>
+    </div>
+    <div class="log" id="log">
+      <div class="onboard" id="onboard">
+        <div class="ob-card">
+          <h3>这台电脑上的小光，替你在游戏里说话</h3>
+          <p class="ob-line"><b>你</b>在别的设备上玩，游戏里照常打字；<b>小光</b>就在这台电脑上，靠读屏看到你说的话，再用键盘把台词打进游戏聊天框。<br>所以这里不是聊天窗口 —— 它只显示「现场」和让你调整参数。</p>
+          <ol>
+            <li>打开光遇，停在能看见聊天记录的位置（别最小化）</li>
+            <li>右侧「接口」填 Base URL + Key，点「测试连接」，回一句「收到」就通了</li>
+            <li>点右上角「<b>让小光上线</b>」，它开始自己接话</li>
+          </ol>
+          <p class="ob-tip">想先验证模型和人设、又不想开游戏？到「自动」面板用「试跑一轮」，会走完整流程但不依赖游戏窗口。</p>
+        </div>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="comp-head">
+        <span class="comp-title">手动干预</span>
+        <span class="comp-sub">平时不用管这里。想让小光主动开口、或临时插一句，再用。</span>
+      </div>
+      <textarea id="input" placeholder="给小光一个话头：比如「主动问他今天在听什么」；也可以直接写要打进游戏的原话"></textarea>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="toGame" checked> 生成后直接打进游戏</label>
+        <button class="btn ghost" id="btnRaw">原样打进游戏</button>
+        <button class="btn ghost" id="btnRead">读一次屏幕</button>
+        <span class="hint" id="counter">0 字</span>
+        <button class="btn primary" id="btnSend">让小光说</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 右：配置 ============ -->
+  <aside class="side">
+    <nav class="tabs" id="tabs">
+      <button data-tab="auto" class="active">上线</button>
+      <button data-tab="persona">人设</button>
+      <button data-tab="memory">记忆</button>
+      <button data-tab="book">世界书</button>
+      <button data-tab="api">接口</button>
+      <button data-tab="game">看屏</button>
+    </nav>
+    <div class="panels">
+
+      <!-- 接口 -->
+      <div class="panel" id="panel-api">
+        <h3>模型接口</h3>
+        <p class="desc">任何 OpenAI 兼容接口都能用。填完点「测试连接」，显示「收到」就是通了。</p>
+        <div class="presets" id="presets"></div>
+        <div class="field">
+          <label>接口地址 Base URL</label>
+          <input type="text" data-path="api.base_url" placeholder="https://api.deepseek.com/v1">
+        </div>
+        <div class="field">
+          <label>API Key <span class="tag">只存在本机 config.json</span></label>
+          <input type="password" data-path="api.api_key" placeholder="sk-…" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>模型 <span class="tag">可点右边拉列表</span></label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" data-path="api.model" list="modelList" placeholder="deepseek-chat">
+            <button class="smallbtn" id="btnModels" style="white-space:nowrap;">拉取</button>
+          </div>
+          <datalist id="modelList"></datalist>
+        </div>
+        <div class="field">
+          <label>温度 temperature <span class="tag">越高越活</span></label>
+          <div class="rangeRow">
+            <input type="range" min="0" max="1.5" step="0.05" data-path="api.temperature" data-show="tempVal">
+            <b id="tempVal">0.85</b>
+          </div>
+        </div>
+        <div class="field">
+          <label>单次回复 token 上限</label>
+          <input type="number" data-path="api.max_tokens" min="60" max="4096" step="50">
+        </div>
+        <div class="field">
+          <label>带多少轮上下文</label>
+          <input type="number" data-path="chat.max_turns" min="0" max="40">
+        </div>
+        <div class="rowbtns">
+          <button class="btn" id="btnTest">测试连接</button>
+          <button class="btn ghost" id="btnQuit">关闭服务</button>
+        </div>
+        <pre class="out" id="testOut" style="display:none;"></pre>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">副 API（可选）</h3>
+        <p class="desc" style="margin:4px 0 12px;">专门用来生成摘要和剧情档案，省钱或换个小模型都行。留空就沿用上面的主 API。</p>
+        <div class="field">
+          <label>副 Base URL</label>
+          <input type="text" data-path="api_sub.base_url" placeholder="https://api.deepseek.com/v1">
+        </div>
+        <div class="field">
+          <label>副 API Key</label>
+          <input type="password" data-path="api_sub.api_key" placeholder="sk-...">
+        </div>
+        <div class="field">
+          <label>副模型名</label>
+          <input type="text" data-path="api_sub.model" placeholder="deepseek-chat">
+        </div>
+
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">API 用量</h3>
+        <p class="desc" style="margin:4px 0 10px;">只统计真正发出的模型请求：没说话时为 0，收到一句算一次。缓存或本地 OCR 不算。</p>
+        <div id="usageToday" class="usage-row"></div>
+        <div id="usageTotal" class="usage-row"></div>
+        <div class="rowbtns" style="margin:10px 0;">
+          <button class="smallbtn" id="btnUsage">刷新用量</button>
+        </div>
+        <div class="field">
+          <label>单价 <span class="tag">元 / 百万 token，留 0 就不算钱</span></label>
+          <div class="crow" style="display:flex;gap:8px;">
+            <input type="number" step="0.01" data-path="api.price_in" placeholder="输入单价">
+            <input type="number" step="0.01" data-path="api.price_out" placeholder="输出单价">
+          </div>
+        </div>
+        <div id="usageList"></div>
+      </div>
+
+      <!-- 人设 -->
+      <div class="panel" id="panel-persona">
+        <h3>角色人设</h3>
+        <p class="desc">这些内容会拼进 system prompt。写得越具体，说话越像那个人。</p>
+        <div class="field">
+          <label>角色名</label>
+          <input type="text" data-path="persona.name" placeholder="小光">
+        </div>
+        <div class="field">
+          <label>怎么称呼你</label>
+          <input type="text" data-path="persona.user_name" placeholder="旅人">
+        </div>
+        <div class="field">
+          <label>面具 <span class="tag">你在这个故事里的身份</span></label>
+          <textarea rows="4" data-path="me.mask" placeholder="你是谁、从哪来、什么性格、有什么习惯。小光会按这个设定来待你。"></textarea>
+        </div>
+        <div class="field">
+          <label>记忆 <span class="tag">你们共同的过往</span></label>
+          <textarea rows="5" data-path="me.memory" placeholder="你和这个世界里发生过的事：一起走过的地图、约定、人称、旧伤…&#10;（这段会一直带上，写得越具体，小光越像「记得你」。）"></textarea>
+        </div>
+        <div class="field">
+          <label>性格</label>
+          <textarea rows="4" data-path="persona.personality"></textarea>
+        </div>
+        <div class="field">
+          <label>说话方式 <span class="tag">最关键</span></label>
+          <textarea rows="4" data-path="persona.speech"></textarea>
+        </div>
+        <div class="field">
+          <label>经历与背景</label>
+          <textarea rows="4" data-path="persona.background"></textarea>
+        </div>
+        <div class="field">
+          <label>相处原则 / 禁止行为</label>
+          <textarea rows="3" data-path="persona.rules"></textarea>
+        </div>
+        <div class="field">
+          <label>开场白 <span class="tag">点「开场」可插入输入框</span></label>
+          <textarea rows="2" data-path="persona.greeting"></textarea>
+        </div>
+        <div class="field">
+          <label>对话示例</label>
+          <textarea rows="5" data-path="persona.example" placeholder="玩家：今天好累&#10;小光：那就别飞了。"></textarea>
+        </div>
+        <div class="field">
+          <label>额外要求（追加到提示词末尾）</label>
+          <textarea rows="2" data-path="chat.system_extra" placeholder="例如：多用反问句；不要提到现实世界"></textarea>
+        <label class="switch" style="margin-bottom:12px;"><input type="checkbox" data-path="chat.time_aware"> 让小光知道现在几点（每轮带上真实日期/时间）</label>
+        </div>
+        <div class="rowbtns">
+          <button class="smallbtn" id="btnGreeting">插入开场白</button>
+          <button class="smallbtn" id="btnPreview">预览完整提示词</button>
+          <button class="smallbtn" id="btnImportChar">导入角色卡 JSON</button>
+          <button class="smallbtn" id="btnExportCfg">导出全部配置</button>
+        </div>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">把这套设定带走</h3>
+        <p class="desc" style="margin:4px 0 10px;">人设、面具、过往回忆、世界书、替换规则、记忆摘要与档案，一起打成一个文件。<strong>不含 API Key</strong>，可以直接发给朋友。</p>
+        <div class="rowbtns">
+          <button class="smallbtn" id="btnExportProfile">导出设定（不含 Key）</button>
+          <button class="smallbtn" id="btnImportProfile">导入设定</button>
+        </div>
+        <pre class="out" id="promptOut" style="display:none;"></pre>
+      </div>
+
+
+      <!-- 记忆 -->
+      <div class="panel" id="panel-memory">
+        <h3>记忆</h3>
+        <p class="desc">两栏：「摘要」压近期，自动按轮数生成；「大总结」把多段摘要并成一份剧情档案。只用对话本身做摘要，不做向量检索，原始对话一条都不删。</p>
+
+        <div class="field">
+          <label>自动生成摘要</label>
+          <label class="switch"><input type="checkbox" id="memAuto"> 按轮数自动整理</label>
+        </div>
+        <div class="hkrow" style="grid-template-columns:1fr 1fr;">
+          <div class="field">
+            <label>每几轮生成一次</label>
+            <input type="number" id="memRounds" min="1" max="60" step="1">
+          </div>
+          <div class="field">
+            <label>用哪个接口</label>
+            <select id="memApi">
+              <option value="main">主 API</option>
+              <option value="sub">副 API</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>上下文深度 <span class="tag">带多少条近期原话</span></label>
+          <input type="number" id="memDepth" min="4" max="80" step="2">
+        </div>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="memUseSum"> 摘要参与对话上下文</label>
+          <label class="switch"><input type="checkbox" id="memUseArc"> 大总结也参与上下文</label>
+        </div>
+        <div class="rowbtns" style="margin-bottom:6px;">
+          <button class="btn primary" id="btnMemSum">现在整理一次</button>
+          <button class="smallbtn" id="btnMemReload">刷新</button>
+        </div>
+        <p class="desc" id="memCover" style="margin-top:8px;"></p>
+
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">摘要</h3>
+        <div id="memSumList"></div>
+
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">大总结 · 剧情档案</h3>
+        <p class="desc">勾选几段摘要，合并成一份完整档案；原摘要不会被动。</p>
+        <div id="memArcPick"></div>
+        <div class="rowbtns">
+          <button class="btn" id="btnMemArc">合并成档案</button>
+        </div>
+        <div id="memArcList"></div>
+
+      </div>
+
+      <!-- 世界书 -->
+      <div class="panel" id="panel-book">
+        <div class="book-head">
+          <h3>世界书</h3>
+          <div class="rowbtns">
+            <button class="smallbtn" id="btnAddEntry">＋ 新条目</button>
+            <button class="smallbtn" id="btnImportBook">导入</button>
+            <button class="smallbtn" id="btnExportBook">导出</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>扫描最近几轮对话找关键词</label>
+          <input type="number" data-path="worldbook.scan_depth" min="1" max="20">
+        </div>
+        <div id="bookList"></div>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">触发测试</h3>
+        <div class="rowbtns" style="margin-top:8px;">
+          <input type="text" id="wbTestText" placeholder="粘贴一句话，看看哪些条目会被激活" style="flex:1;min-width:140px;">
+          <button class="smallbtn" id="btnWbTest">测试</button>
+        </div>
+        <div id="wbResult"></div>
+
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">替换规则 <span class="tag">正则</span></h3>
+        <div class="rowbtns" style="margin:2px 0 10px;">
+          <button class="smallbtn" id="btnAddRule">＋ 新规则</button>
+          <button class="smallbtn" id="btnRwHelp">正则怎么写？</button>
+          <button class="smallbtn" id="btnRwSample">填几条常用示例</button>
+        </div>
+
+        <div id="rwHelp" class="rxhelp" style="display:none;">
+          <p><b>规则是正则（Python 语法），从第一条往下逐条替换，后一条基于前一条的结果；不管大小写都算命中。</b></p>
+          <p class="rxrow"><code>1</code> 换成 <code>2</code>：正则写 <code>1</code>，换成写 <code>2</code> —— 所有出现的 1 都变 2；只想换整句里的「1」，写 <code>^1$</code>。</p>
+          <p class="rxrow"><code>\1</code> 引用括号：正则 <code>(你|您)好</code>、换成 <code>\1呀</code> → 「你好」变「你呀」，「您好」变「您呀」。</p>
+          <p class="rxrow">删掉不想要的字：<b>换成一栏留空</b>就是删。比如删括号动作 <code>（.*?）</code>、删前半角星 <code>☆|★</code>。</p>
+          <p class="rxrow">把某个人名换掉：正则 <code>旅人</code>、换成 <code>阿澈</code>，作用选「只换小光要说的话」。</p>
+          <p class="rxrow">常能用的记号：<code>.</code> 任意一个字 · <code>*</code>/<code>+</code>/<code>?</code> 重复 · <code>[abc]</code> 其中任一个 · <code>[^abc]</code> 除这些以外的 · <code>|</code> 或者 · <code>^ $</code> 句首句尾 · <code>\d</code> 数字 · <code>\s</code> 空白。</p>
+          <p class="rxrow">「作用」三选：<b>只换读到的话</b>＝把游戏里别人的错字/黑话洗成人话再喂模型；<b>只换小光要说的话</b>＝管住它输出的格式；<b>两边都换</b>＝通吃。</p>
+          <p class="rxrow">写错了不会崩：那条规则会被跳过（其余照常），点下面的「试一下」能当场看出改没改。</p>
+        </div>
+
+        <div class="rxTest">
+          <div class="rxprobe">
+            <span class="kw">试一下</span>
+            <input type="text" id="rwProbe" placeholder="打一句，看看规则会把它改成什么">
+            <select id="rwProbeScope">
+              <option value="in">读到的话</option>
+              <option value="out">小光要说的话</option>
+            </select>
+            <button class="smallbtn" id="btnRwProbe">跑</button>
+          </div>
+          <div id="rwProbeOut" class="rxout"></div>
+        </div>
+
+        <div id="rwList"></div>
+      </div>
+
+      <!-- 自动 -->
+      <div class="panel active" id="panel-auto">
+        <div class="firstrun" id="firstRun">
+          <div class="obHead">
+            <b>三步就能让它开口</b>
+            <button class="smallbtn" id="obClose" style="margin-left:auto;">知道了，别显示</button>
+          </div>
+          <div class="obStep" data-step="api">
+            <span class="obDot" id="obDot1">1</span>
+            <div class="obBody"><b>填接口</b><span class="muted">Base URL、Key、模型名，三样都要</span></div>
+            <button class="smallbtn" id="obGo1">去填</button>
+          </div>
+          <div class="obStep" data-step="test">
+            <span class="obDot" id="obDot2">2</span>
+            <div class="obBody"><b>测连接</b><span class="muted">点一下，回一句「收到」才算通</span></div>
+            <button class="smallbtn" id="obGo2">去测</button>
+          </div>
+          <div class="obStep" data-step="run">
+            <span class="obDot" id="obDot3">3</span>
+            <div class="obBody"><b>让小光上线</b><span class="muted">游戏在前台、别最小化，它就开始接话</span></div>
+            <button class="smallbtn" id="obGo3">上线</button>
+          </div>
+          <p class="desc" style="margin:8px 0 0;">第一次用建议先到「看屏」跑一次「一键体检」，它会告诉你权限、窗口、OCR 哪一步不对。</p>
+        </div>
+        <h3>小光上线</h3>
+        <p class="desc">开启后每隔几秒截一次屏，读到游戏里新出现的聊天，就按人设回一句、用键盘打进游戏聊天框。开着时这个网页可以最小化。</p>
+        <div class="note">读屏用的是 Windows 自带 OCR，不用装 PaddleOCR。第一次读屏会初始化，等一两秒即可。若上面 OCR 一直显示 none，多半是系统缺中文语言包。</div>
+        <div class="note warn">游戏或 Steam 用管理员权限运行时，本程序也要以管理员身份启动，否则按键无效、打不进游戏。</div>
+        <div class="field">
+          <label>开关</label>
+          <label class="switch"><input type="checkbox" data-path="automation.enabled" id="autoEnabled"> 启用后台自动陪聊</label>
+        </div>
+        <div class="field">
+          <label>画面几乎没变时跳过这一轮 <span class="tag">省 CPU / 少发热，长跑更稳</span></label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.skip_unchanged"> 先比一下小图，差别小于这个比例就不跑 OCR</label>
+          <div class="row" style="margin:8px 0 0;align-items:center;gap:8px;">
+            <input type="range" min="0.0" max="0.15" step="0.005" data-path="automation.unchanged_ratio" data-show="sameVal" data-pct="1" style="flex:1;min-width:0;max-width:300px;">
+            <b id="sameVal">2%</b>
+          </div>
+        </div>
+        <div class="field">
+          <label>读屏间隔（秒）</label>
+          <input type="number" data-path="automation.interval" min="2" max="60" step="0.5">
+        </div>
+        <div class="field">
+          <label>读屏前先把游戏拉回前台 <span class="tag">在网页上点按钮时，截屏本来只会截到网页</span></label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.steal_focus"> 每次读屏前把游戏抢到前台（抢不到就这轮不读）</label>
+        </div>
+        <div class="field">
+          <label>同一句多久内不重复回（秒） <span class="tag">OCR 每次认字有出入，靠它压住复读</span></label>
+          <input type="number" data-path="automation.dedup_seconds" min="30" max="1800" step="10">
+        </div>
+        <div class="field">
+          <label>读屏截图 <span class="tag">默认用完就删，一张都不留</span></label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.keep_shots"> 把每轮读到的画面存一份到本地（排查复读、漏读时用）</label>
+          <div class="row" style="margin-top:8px;align-items:center;gap:8px;">
+            <span class="muted">最多留</span>
+            <input type="number" data-path="automation.shots_keep" min="5" max="500" step="5" style="width:88px;">
+            <span class="muted">张，满了自动删最旧的</span>
+            <button class="btn ghost" id="btnShotsOpen">打开文件夹</button>
+            <button class="btn ghost" id="btnShotsClear">清空</button>
+            <span class="muted" id="shotsInfo">—</span>
+          </div>
+          <div class="muted" style="margin-top:6px;">存在 <code>data\shots</code>，是整窗画面（会包含游戏里的聊天内容），别拿去乱发。</div>
+        </div>
+        <div class="field">
+          <label>回复行为</label>
+          <label class="switch"><input type="checkbox" data-path="automation.auto_send"> 自动发送到游戏（关掉只生成预览）</label>
+        </div>
+        <div class="field">
+          <label>聊天区域起点 <span class="tag">占屏高比例，越小抓得越多</span></label>
+          <div class="rangeRow">
+            <input type="range" min="0.1" max="0.9" step="0.02" data-path="automation.chat_zone_y" data-show="zoneVal">
+            <b id="zoneVal">0.40</b>
+          </div>
+        </div>
+        <div class="field">
+          <label>只接这几位 <span class="tag">留空＝谁都接</span></label>
+          <input type="text" data-path="automation.reply_names" placeholder="例如：抹茶, 折柳的长亭">
+          <label class="switch" style="margin-top:8px;"><input type="checkbox" data-path="automation.mute_strangers"> 名字里带「陌生人」的一律不回</label>
+          <p class="desc" style="margin:6px 0 0;">人多的地方，小光只搭理名单里的人，路人说话它当没听见——不刷屏，也省 token。名字来自聊天记录（「内容 - 名字」）。</p>
+        </div>
+        <div class="field">
+          <label>聊天记录带名字（多人时按名字分谁说的） <span class="tag">光遇里别人说话一般带名字，自己打的没有</span></label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.named_mode"> 读到「名字：内容」就按名字分人；没署名的当自己说的跳过</label>
+          <p class="desc" style="margin:6px 0 0;">人一多，靠猜“这句是不是我刚说的”会乱；名字是硬证据。名字也是喂给模型的，所以小光能直接叫对方名字。</p>
+        </div>
+        <div class="field">
+          <label>先按 C 摊开聊天记录再读 <span class="tag">只有聊天记录里才带名字</span></label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.open_log"> 上线时按开记录键，读那一屏，下线再收起</label>
+          <label class="switch" style="margin-top:6px;"><input type="checkbox" data-path="automation.log_once"> 只在上线时按一次并保持打开（推荐：不闪屏、不打断动作、读得更稳）</label>
+          <div class="row" style="margin:8px 0 0;align-items:center;gap:8px;">
+            <span class="muted">开记录键</span>
+            <input type="text" data-path="automation.log_key" style="width:70px;">
+            <span class="muted">等</span>
+            <input type="number" data-path="automation.log_wait" min="0.3" max="3" step="0.1" style="width:78px;">
+            <span class="muted">秒</span>
+          </div>
+          <div class="row" style="margin:8px 0 0;align-items:center;gap:8px;">
+            <span class="muted">只读最新</span>
+            <input type="number" data-path="automation.log_lines" min="3" max="20" step="1" style="width:70px;">
+            <span class="muted">行</span>
+          </div>
+          <div class="row" style="margin:8px 0 0;align-items:center;gap:8px;">
+            <span class="muted">你自己的游戏昵称</span>
+            <input type="text" data-path="automation.self_names" placeholder="留空＝只认人设里的角色名" style="flex:1;min-width:120px;">
+          </div>
+          <p class="desc" style="margin:6px 0 0;">画面会闪一下（打开→读→收起）。读的时候只取左边那一条，避免把场景里的字、别人的名字飘字混进来。C 在你那儿被改成别的功能时，把开记录键换成实际那个键。</p>
+        </div>
+        <div class="field">
+          <label>忽略词（逗号分隔，含这些字就不算聊天）</label>
+          <input type="text" data-path="automation.ignore_words">
+        </div>
+        <div class="field">
+          <label>单条最多发多少字 <span class="tag">游戏内上限 240</span></label>
+          <input type="number" data-path="chat.reply_limit" min="10" max="240">
+        </div>
+        <div class="field">
+          <label>多段发送间隔（秒）</label>
+          <input type="number" data-path="chat.send_delay" min="0.2" max="5" step="0.1">
+        </div>
+        <label class="switch" style="margin-bottom:12px;"><input type="checkbox" data-path="chat.auto_split"> 回复超过字数自动拆成多条发</label>
+        <div class="field">
+          <label>悬浮球形态</label>
+          <select data-path="ui.ball_shape">
+            <option value="dot">小圆点（不带字，推荐）</option>
+            <option value="card">卡片（带一句台词）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>悬浮球配色 <span class="tag">就是外面那一圈的颜色</span></label>
+          <select data-path="ui.ball_theme">
+            <option value="ice">冰蓝（默认，浅蓝+白）</option>
+            <option value="milk">奶白</option>
+            <option value="mint">青瓷</option>
+            <option value="lilac">丁香</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>悬浮球头像 <span class="tag">图床直链或本地路径，可留空</span></label>
+          <input type="text" data-path="ui.ball_image" placeholder="https://.../avatar.png 或 C:\图片\a.jpg">
+        </div>
+        <p class="desc" style="margin:-6px 0 12px;">填了之后球心换成这张图（自动裁圆），状态颜色变成外面那圈光环：绿=在线、琥珀=没锁定/没发进去、蓝=忙、灰=演示。改了要重启才生效。</p>
+        <label class="switch" style="margin-bottom:8px;"><input type="checkbox" data-path="ui.ball"> 启动时打开悬浮球</label>
+        <label class="switch" style="margin-bottom:4px;"><input type="checkbox" data-path="ui.ball_only_in_game"> 只在游戏在前台时显示（看网页时自动收起，不挡字）</label>
+        <div class="hkrow">
+          <div class="field">
+            <label>接一句</label>
+            <input type="text" data-path="ui.hotkey_say" placeholder="f2">
+          </div>
+          <div class="field">
+            <label>暂停/继续</label>
+            <input type="text" data-path="ui.hotkey_toggle" placeholder="f3">
+          </div>
+          <div class="field">
+            <label>显示/隐藏</label>
+            <input type="text" data-path="ui.hotkey_hide" placeholder="f4">
+          </div>
+        </div>
+        <p class="desc" style="margin:-4px 0 12px;">鼠标被游戏占用时靠这些键操作，改完要重启才生效。写法：ctrl+alt+s，单键写 f9。</p>
+        <div class="rowbtns">
+          <button class="btn primary" id="btnTopAuto2">让小光上线</button>
+          <button class="btn" id="btnTick">立即跑一轮（连游戏）</button>
+        </div>
+        <pre class="out" id="tickOut" style="display:none;"></pre>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">试跑一轮（不连游戏）</h3>
+        <p class="desc">写一句「旅人说的话」，程序把它当成读屏读到的内容，走完整流程生成小光台词。用来先验证接口和人设。</p>
+        <div class="rowbtns" style="margin-bottom:10px;">
+          <input type="text" id="demoText" placeholder="例如：今晚的星星好像比昨天多" style="flex:1;min-width:150px;">
+        </div>
+        <div class="rowbtns">
+          <label class="switch"><input type="checkbox" id="demoSend"> 同时打进游戏</label>
+          <button class="btn" id="btnDemo">试跑</button>
+        </div>
+        <pre class="out" id="demoOut" style="display:none;"></pre>
+      </div>
+
+      <!-- 看屏 -->
+      <div class="panel" id="panel-game">
+        <h3>看屏与按键</h3>
+        <p class="desc">用来确认窗口抓对了没有、OCR 能不能读到聊天。</p>
+        <div class="rowbtns" style="margin:0 0 10px;">
+          <button class="smallbtn" id="btnHealth">一键体检（权限 / 窗口 / OCR / 输入后端）</button>
+          <button class="smallbtn" id="btnRollback">恢复上一次设置</button>
+        </div>
+        <div id="healthOut"></div>
+        <div class="field">
+          <label>最近读到的画面 <span class="tag">要在「上线」里打开「存一份到本地」才会出现</span></label>
+          <div id="shotGrid" class="shotGrid"><span class="muted">还没有截图。开关没开时，读屏画面读完就删。</span></div>
+        </div>
+        <div class="field">
+          <label>游戏窗口标题 <span class="tag">留空自动找；手填也不用一字不差</span></label>
+          <input type="text" data-path="game.window_title" placeholder="留空即可；真要填，写「光遇」或「Sky」都行">
+          <p class="desc" style="margin:6px 0 0;">填个大概就行：程序会把它和在跑的窗口对上，自动换成真实标题；国服「光遇」和国际服「Sky: Children of the Light」都认。</p>
+        </div>
+        <div class="clients" id="winClients"></div>
+        <div class="note" id="winNote" style="display:none;"></div>
+        <div class="note" id="adminNote" style="display:none;"></div>
+        <div class="field">
+          <label>输入后端 <span class="tag">字打不进游戏时，换一个再试</span></label>
+          <select data-path="game.input_backend">
+            <option value="auto">自动（优先 pydirectinput）</option>
+            <option value="pydirectinput">pydirectinput（DirectInput，多数游戏适用）</option>
+            <option value="pyautogui">pyautogui（普通按键）</option>
+          </select>
+        </div>
+        <label class="switch" style="margin-bottom:10px;"><input type="checkbox" data-path="game.click_before_send"> 发送前点一下游戏窗口中心（更稳）</label>
+        <div class="field">
+          <label>开聊天框的键 <span class="tag">光遇里按它打开输入框</span></label>
+          <select data-path="game.open_key">
+            <option value="enter">Enter（默认）</option>
+            <option value="t">T</option>
+            <option value="y">Y</option>
+          </select>
+        </div>
+        <label class="switch" style="margin-bottom:10px;"><input type="checkbox" data-path="chat.assume_open"> 我自己先开好聊天框（发送时不再按 Enter）</label>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">让小光按一下键</h3>
+        <p class="desc" style="margin:4px 0 10px;">游戏里"按 F 互动"这类动作，现在可以交给小光做：你在游戏里说「你按 F 试试」，它按它的人设决定要不要动，动了就会先说完台词再按键。程序只认白名单里的键，其它一律拒绝。</p>
+        <label class="switch" style="margin-bottom:10px;"><input type="checkbox" data-path="game.ai_keys"> 允许小光按键</label>
+        <div class="field">
+          <label>允许按的键 <span class="tag">逗号分隔，写英文名</span></label>
+          <input type="text" data-path="game.ai_key_whitelist" placeholder="f,space,esc,e,q">
+        </div>
+        <div class="row" style="margin:0 0 10px;align-items:center;gap:8px;">
+          <span class="muted">按住</span>
+          <input type="number" data-path="game.key_hold_ms" min="30" max="800" step="10" style="width:88px;">
+          <span class="muted">毫秒 · 重试</span>
+          <input type="number" data-path="game.key_retries" min="1" max="8" step="1" style="width:70px">
+          <span class="muted">次</span>
+        </div>
+        <p class="desc" style="margin:-4px 0 10px;">按不动就把毫秒调大（120→200）、次数调多；游戏里 F 常被聊天框或输入法吃掉。</p>
+        <div class="rowbtns" style="margin-bottom:10px;">
+          <button class="smallbtn" id="btnDiag">分步截图诊断（看聊天框开没开）</button>
+        </div>
+        <div id="diagOut" style="display:none;margin:0 0 12px;"></div>
+        <div class="rowbtns" style="margin-bottom:10px;">
+          <button class="smallbtn" id="btnSelfCheck">键盘自检（推荐先跑这个）</button>
+          <button class="smallbtn" id="btnWinList">列出所有窗口</button>
+        <span class="kw">点标题即锁定为“游戏窗口”</span>
+        </div>
+        <div id="winList"></div>
+        <div id="checkOut" style="display:none;margin:10px 0;"></div>
+        <div class="shotWrap">
+          <img id="shot" alt="">
+          <div class="empty" id="shotEmpty">点下方「刷新截图」</div>
+        </div>
+        <div class="rowbtns" style="margin-bottom:10px;">
+          <button class="smallbtn" id="btnShot">刷新截图</button>
+          <label class="switch"><input type="checkbox" id="shotAuto"> 每 5 秒自动刷新</label>
+        </div>
+        <div class="rowbtns" style="margin-bottom:14px;">
+          <button class="smallbtn" id="btnOcr">读一次 OCR</button>
+          <button class="smallbtn" id="btnFocus">聚焦游戏窗口</button>
+        </div>
+        <pre class="out" id="ocrOut" style="display:none;"></pre>
+        <div class="divider"></div>
+        <h3 style="font-size:13px;">按键测试</h3>
+        <div class="rowbtns" style="margin-top:8px;align-items:center;">
+          <select id="keySel" style="width:110px;">
+            <option value="w">w 前进</option>
+            <option value="a">a</option>
+            <option value="s">s</option>
+            <option value="d">d</option>
+            <option value="space">space 跳/飞</option>
+            <option value="f">f 交互</option>
+            <option value="q">q 叫</option>
+            <option value="tab">tab</option>
+            <option value="enter">enter 聊天</option>
+          </select>
+          <input type="number" id="keyMs" value="800" min="20" max="3000" style="width:80px;">
+          <span class="kw">毫秒</span>
+          <button class="smallbtn" id="btnKey">发送按键</button>
+          <button class="smallbtn" id="btnOpenChat">打开聊天框</button>
+        </div>
+        <pre class="out" id="keyOut" style="display:none;"></pre>
+      </div>
+
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="shotView" id="shotView"><img alt=""><span class="close" id="shotViewClose">关闭 Esc</span></div>
+<input type="file" id="filePick" accept=".json" style="display:none;">
+
+<script>
+/* =========================================================
+   状态
+   ========================================================= */
+const S = {cfg:null, presets:{}, lastLog:0, streaming:false, tab:'api', shotTimer:null, pickMode:null, rendered:new Set(), lastStream:null};
+const $ = (sel, root=document)=>root.querySelector(sel);
+const $$ = (sel, root=document)=>Array.from(root.querySelectorAll(sel));
+
+function getPath(obj, path){return path.split('.').reduce((o,k)=>(o?o[k]:undefined), obj);}
+function setPath(obj, path, val){
+  const keys = path.split('.'); let o = obj;
+  for(let i=0;i<keys.length-1;i++){ if(typeof o[keys[i]] !== 'object' || o[keys[i]]===null) o[keys[i]] = {}; o = o[keys[i]]; }
+  o[keys[keys.length-1]] = val;
+}
+let toastTimer=null;
+function fmtShow(el){
+  if(el.dataset.pct === '1') return (Math.round(parseFloat(el.value||0)*1000)/10) + '%';
+  return el.value;
+}
+function toast(msg, bad=false){
+  const t=$('#toast'); t.textContent=msg; t.className='toast show'+(bad?' bad':'');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.className='toast'}, 2600);
+}
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---- 读屏截图 ---- */
+async function loadShots(){
+  try{
+    const r = await (await fetch('/api/shots')).json();
+    const el = $('#shotsInfo');
+    if(el) el.textContent = `已存 ${r.count||0} 张 · ${Math.round((r.bytes||0)/1024)} KB`;
+    renderShots(r);
+  }catch(e){}
+}
+function renderShots(r){
+  const grid = $('#shotGrid'); if(!grid) return;
+  const items = r.items || [];
+  const sig = items.map(i=>i.name).join(',');
+  if(grid.dataset.sig === sig) return;
+  grid.dataset.sig = sig;
+  if(!items.length){
+    grid.innerHTML = '<span class="muted">还没有截图。开关没开时，读屏画面读完就删。</span>';
+    return;
+  }
+  grid.innerHTML = '';
+  items.forEach(it=>{
+    const d = document.createElement('div'); d.className='shotThumb';
+    const img = document.createElement('img');
+    img.loading='lazy'; img.src = '/api/shots/file?name='+encodeURIComponent(it.name);
+    const ts = document.createElement('span'); ts.className='ts'; ts.textContent = it.mtime;
+    d.append(img, ts);
+    d.onclick = ()=>openShot(it.name);
+    grid.append(d);
+  });
+}
+function openShot(name){
+  const v = $('#shotView'); if(!v) return;
+  v.querySelector('img').src = '/api/shots/file?name='+encodeURIComponent(name);
+  v.classList.add('show');
+}
+$('#shotViewClose') && ($('#shotViewClose').onclick = ()=>{ $('#shotView').classList.remove('show'); $('#shotView').querySelector('img').src=''; });
+$('#shotView') && ($('#shotView').onclick = (e)=>{ if(e.target.id==='shotView'){ e.currentTarget.classList.remove('show'); e.currentTarget.querySelector('img').src=''; } });
+document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ const v=$('#shotView'); if(v) v.classList.remove('show'); } });
+async function shotsAction(kind){
+  try{
+    const r = await (await fetch('/api/shots/'+kind, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    if(kind==='open'){ r.ok ? toast('已打开 data\\shots') : toast('打不开：'+(r.error||''), true); }
+    else toast('已清空');
+    loadShots();
+  }catch(e){ toast('操作失败：'+e.message, true); }
+}
+$('#btnShotsOpen') && ($('#btnShotsOpen').onclick = ()=>shotsAction('open'));
+$('#btnShotsClear') && ($('#btnShotsClear').onclick = ()=>shotsAction('clear'));
+setInterval(loadShots, 5000);
+
+/* =========================================================
+   保存
+   ========================================================= */
+let saveTimer=null;
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveCfg, 400); }
+async function saveCfg(){
+  try{
+    await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(S.cfg)});
+  }catch(e){ toast('保存失败：'+e.message, true); }
+}
+
+/* =========================================================
+   表单绑定
+   ========================================================= */
+function bindInputs(root=document){
+  $$('[data-path]', root).forEach(el=>{
+    if(el.dataset.bound) return;
+    el.dataset.bound='1';
+    const evt = (el.type==='checkbox' || el.tagName==='SELECT') ? 'change' : 'input';
+    el.addEventListener(evt, ()=>{
+      if((el.type==='number' || el.type==='range') && el.value==='') return;
+      let v;
+      if(el.type==='checkbox') v = el.checked;
+      else if(el.type==='number' || el.type==='range') v = Number(el.value);
+      else v = el.value;
+      setPath(S.cfg, el.dataset.path, v);
+      if(el.dataset.show){ const t=$('#'+el.dataset.show); if(t) t.textContent = fmtShow(el); }
+      if(el.dataset.path==='persona.name') $('#hName').textContent = el.value || '角色';
+      if(el.dataset.path==='automation.enabled') syncAutoUI();
+      scheduleSave();
+    });
+  });
+}
+
+function fillForm(){
+  $$('[data-path]').forEach(el=>{
+    const v = getPath(S.cfg, el.dataset.path);
+    if(el.type==='checkbox') el.checked = !!v;
+    else el.value = (v===undefined||v===null) ? '' : v;
+    if(el.dataset.show){ const t=$('#'+el.dataset.show); if(t) t.textContent = fmtShow(el); }
+  });
+  $('#hName').textContent = getPath(S.cfg,'persona.name') || '角色';
+  syncModelChip();
+  syncAutoUI();
+}
+
+/* =========================================================
+   顶部状态
+   ========================================================= */
+function setChip(idDot, idTxt, state, text){
+  const d=$('#'+idDot); if(d) d.className='dot '+(state||'');
+  const t=$('#'+idTxt); if(t) t.textContent=text;
+}
+function syncAdminNote(st){
+  const el = $('#adminNote'); if(!el) return;
+  if(st && st.admin === false){
+    el.style.display='block';
+    el.textContent = '本程序是普通权限。如果游戏是「以管理员身份」启动的，Windows 会把模拟按键静默丢掉 —— 游戏里一点反应都没有、也不报错。建议用安装目录里的「以管理员身份运行.bat」启动。';
+  }else if(st && st.admin === true){
+    el.style.display='block';
+    el.textContent = '本程序以管理员权限运行，权限这一关不会挡按键。';
+  }else{
+    el.style.display='none';
+  }
+}
+
+function syncModelChip(){
+  const api = S.cfg?.api || {};
+  const has = !!(api.model && api.base_url);
+  setChip('dotApi','txtApi', has?(api.api_key?'on':'warn'):'off', has?api.model:'未配置');
+}
+function syncAutoUI(){
+  const on = !!getPath(S.cfg,'automation.enabled');
+  $('#autoEnabled').checked = on;
+  setChip('dotAuto','txtAuto', on?'on':'off', on?'运行中':'关');
+  $('#btnTopAuto').textContent = on ? '让小光歇一会儿' : '让小光上线';
+  $('#btnTopAuto').className = on ? 'btn' : 'btn primary';
+  const second = $('#btnTopAuto2');
+  if(second){ second.textContent = on ? '让小光歇一会儿' : '让小光上线'; second.className = on ? 'btn' : 'btn primary'; }
+}
+async function refreshGameStatus(){
+  try{
+    const g = await (await fetch('/api/game/status')).json();
+    if(g.ok && g.window){
+      setChip('dotWin','txtWin','on', (g.window.title||'已找到').slice(0,14));
+      const chipWin = $('#dotWin').parentElement;
+      if(chipWin) chipWin.title = '已锁定：' + (g.window.title||'') + '（' + g.window.width + '×' + g.window.height + '）';
+      const wn = $('#winNote');
+      if(wn){
+        if(g.window_note){ wn.style.display='block'; wn.className='note'; wn.textContent=g.window_note; }
+        else wn.style.display='none';
+      }
+    }else{
+      setChip('dotWin','txtWin','off', g.window===null ? '未找到窗口' : '异常');
+      const note = $('#winNote');
+      if(note){
+        const msg = g.window_note || '没找到光遇窗口';
+        note.style.display='block';
+        note.className = 'note warn';
+        note.textContent = msg + '（本程序只认游戏本体，标题里带 Sky 的浏览器窗口已被排除）';
+      }
+    }
+    setChip('dotOcr','txtOcr', (g.ocr&&g.ocr!=='none')?'on':'warn', g.ocr||'—');
+    syncAdminNote(g);
+  }catch(e){ setChip('dotWin','txtWin','off','未连接'); }
+}
+
+/* =========================================================
+   日志
+   ========================================================= */
+const logBox = $('#log');
+function nearBottom(){ return logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 80; }
+function scrollIfNeeded(force){ if(force || nearBottom()) logBox.scrollTop = logBox.scrollHeight; }
+
+function addMsg(role, text, opts={}){
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  const name = getPath(S.cfg, 'persona.name') || '角色';
+  let who = '';
+  if(role==='npc') who = `<div class="who">${esc(name)} · 打进游戏</div>`;
+  if(role==='user') who = `<div class="who">你（手动）</div>`;
+  if(role==='game') who = `<div class="who">游戏里读到的</div>`;
+  el.innerHTML = who + `<span class="body">${esc(text)}</span>`;
+  if(!['system','info','warn'].includes(role)){ const ob=$('#onboard'); if(ob) ob.style.display='none'; }
+  if(role==='npc' && opts.sent && opts.sent.length){
+    const tag = document.createElement('div');
+    const v = opts.verify;
+    if(v==='none' || v==='partial'){
+      tag.className = 'tag-sent no';
+      tag.textContent = v==='none' ? '⚠ 发出去了，但游戏画面里没认到' : '⚠ 部分句子没认到';
+    }else{
+      tag.className = 'tag-sent';
+      tag.textContent = '✓ 已打进游戏 ' + opts.sent.length + ' 条';
+    }
+    el.appendChild(tag);
+  }
+  if(role==='npc' && opts.sent === false){
+    const tag = document.createElement('div');
+    tag.className = 'tag-sent no';
+    tag.textContent = '未发送 · 只是预览';
+    el.appendChild(tag);
+  }
+  if(role==='npc' && opts.actions !== false){
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const b1 = document.createElement('button'); b1.textContent='发到游戏'; b1.onclick=()=>sendToGame(text);
+    const b2 = document.createElement('button'); b2.textContent='复制'; b2.onclick=()=>{navigator.clipboard.writeText(text); toast('已复制');};
+    acts.append(b1,b2);
+    el.appendChild(acts);
+  }
+  logBox.appendChild(el);
+  scrollIfNeeded(opts.force);
+  return el;
+}
+
+async function pollLog(){
+  try{
+    const r = await (await fetch('/api/log?after='+S.lastLog)).json();
+    (r.items||[]).forEach(it=>{
+      if(S.rendered.has(it.id)) return;
+      if(it.role==='npc' && S.lastStream && it.text===S.lastStream.text && Date.now()-S.lastStream.ts<20000) return;
+      if(it.role==='info' || it.role==='system' || it.role==='error' || it.role==='game' || it.role==='warn'){
+        addMsg(it.role, it.text);
+      } else if(it.role==='user'){
+        addMsg('user', it.text);
+      } else if(it.role==='npc'){
+        addMsg('npc', it.text, {sent: it.sent || false, verify: it.verify});
+      }
+    });
+    if(r.last) S.lastLog = r.last;
+  }catch(e){}
+}
+
+/* =========================================================
+   发送
+   ========================================================= */
+const inputBox = $('#input');
+inputBox.addEventListener('input', ()=>{ $('#counter').textContent = inputBox.value.length + ' 字'; });
+inputBox.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
+});
+$('#btnSend').onclick = sendMsg;
+
+async function sendMsg(){
+  if(S.streaming) return;
+  const text = inputBox.value.trim();
+  if(!text){ toast('先写点什么', true); return; }
+  inputBox.value=''; $('#counter').textContent='0 字';
+  addMsg('user', text, {force:true});
+  const send = $('#toGame').checked;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg npc streaming';
+  bubble.dataset.role='npc';
+  bubble.innerHTML = `<div class="who">${esc(getPath(S.cfg,'persona.name')||'角色')} · 打进游戏</div><span class="body"></span>`;
+  logBox.appendChild(bubble); scrollIfNeeded(true);
+
+  S.streaming = true; $('#btnSend').disabled = true;
+  let acc = '';
+  let sentPieces = null;
+  try{
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, send})});
+    if(!res.ok){ throw new Error('HTTP '+res.status); }
+    const reader = res.body.getReader(); const dec = new TextDecoder();
+    let buf='';
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data:')) continue;
+        let payload;
+        try{ payload = JSON.parse(line.slice(5).trim()); }catch(_){ continue; }
+        if(payload.meta && payload.meta.uid){ S.rendered.add(payload.meta.uid); }
+        if(payload.delta){
+          acc += payload.delta;
+          bubble.querySelector('.body').textContent = acc;
+          scrollIfNeeded();
+        }else if(payload.error){
+          addMsg('error', payload.error);
+        }else if(payload.logged){ S.rendered.add(payload.logged); }
+        else if(payload.sent){
+          sentPieces = payload.sent;
+          const tag = document.createElement('div');
+          const v = payload.verify;
+          tag.className = (v==='none'||v==='partial') ? 'tag-sent no' : 'tag-sent';
+          tag.textContent = v==='none' ? '⚠ 发出去了，但游戏画面里没认到'
+            : (v==='partial' ? '⚠ 部分句子没认到' : '✓ 已打进游戏 ' + payload.sent.length + ' 条');
+          bubble.appendChild(tag); scrollIfNeeded();
+          if(payload.sid) S.rendered.add(payload.sid);
+        }
+      }
+    }
+  }catch(e){
+    addMsg('error', '请求失败：' + e.message);
+  }finally{
+    S.streaming = false; $('#btnSend').disabled = false;
+    bubble.classList.remove('streaming');
+    if(acc) S.lastStream = {text: acc, ts: Date.now()};
+    if(!acc){ bubble.remove(); }
+    else{
+      if(!sentPieces){
+        const tag = document.createElement('div');
+        tag.className = 'tag-sent no';
+        tag.textContent = '未打进游戏 · 只是预览';
+        bubble.appendChild(tag);
+      }
+      const acts = document.createElement('div'); acts.className='acts';
+      const b1=document.createElement('button'); b1.textContent='发到游戏'; b1.onclick=()=>sendToGame(acc);
+      const b2=document.createElement('button'); b2.textContent='复制'; b2.onclick=()=>{navigator.clipboard.writeText(acc); toast('已复制');};
+      acts.append(b1,b2); bubble.appendChild(acts);
+    }
+    scrollIfNeeded();
+  }
+}
+
+async function sendToGame(text){
+  try{
+    const r = await (await fetch('/api/game/send', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text})})).json();
+    if(r.ok) toast(r.sent ? ('已分 '+r.sent.length+' 条发到游戏') : '已发到游戏');
+    else toast('发送失败：' + (r.error||''), true);
+  }catch(e){ toast('发送失败：'+e.message, true); }
+}
+
+$('#btnRaw').onclick = ()=>{
+  const text = inputBox.value.trim();
+  if(!text){ toast('先写点什么', true); return; }
+  if(!confirm('把这句原样打进游戏聊天框？\n\n' + text)) return;
+  sendToGame(text);
+};
+
+$('#btnRead').onclick = async ()=>{
+  toast('正在截图 + OCR…');
+  try{
+    const r = await (await fetch('/api/game/ocr')).json();
+    if(r.error){ toast(r.error, true); return; }
+    const lines = r.chat || [];
+    const mine = r.self_lines || [];
+    if(r.foreground === false){
+      toast('游戏当时不在前台，读到的是别的窗口的内容（已试过抢前台，没抢到）', true);
+      addMsg('system','这一屏不是游戏画面，别拿它当聊天。切到游戏里，或让游戏窗口露出来再读一次。');
+      return;
+    }
+    if(!lines.length){
+      toast(mine.length ? ('读到 ' + mine.length + ' 行，都是小光自己刚说的，已忽略') : '没读到类似聊天的文字，试试把「聊天区域起点」调小一点', !mine.length);
+      if(!mine.length) addMsg('system','OCR 结果：' + (r.texts||[]).map(t=>t.text).join(' | ').slice(0,300));
+      return;
+    }
+    if(mine.length) addMsg('system','其中 ' + mine.length + ' 行是小光自己刚说的话，已跳过：' + mine.slice(0,3).join(' / ').slice(0,80));
+    addMsg('game', lines.join('\n'), {force:true});
+    inputBox.value = lines.join('\n');
+    $('#counter').textContent = inputBox.value.length + ' 字';
+    toast(`读到 ${lines.length} 行，已放进输入框，按发送即可回复`);
+  }catch(e){ toast('读屏失败：'+e.message, true); }
+};
+
+$('#btnExport').onclick = ()=>{
+  const a = document.createElement('a');
+  a.href = '/api/export?fmt=txt';
+  a.download = '';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('正在导出这一场的记录');
+};
+
+$('#btnClear').onclick = async ()=>{
+  if(!confirm('清空对话记忆？世界书和人设不受影响。')) return;
+  await fetch('/api/history/clear', {method:'POST'});
+  $$('.msg', logBox).forEach(el=>el.remove()); addMsg('system','记忆已清空');
+};
+
+/* =========================================================
+   接口面板
+   ========================================================= */
+function renderPresets(){
+  const box = $('#presets'); box.innerHTML='';
+  Object.entries(S.presets||{}).forEach(([key, p])=>{
+    const b = document.createElement('button');
+    b.textContent = p.label; b.title = p.hint || '';
+    b.onclick = ()=>{
+      const api = S.cfg.api;
+      api.preset = key;
+      api.base_url = p.base_url;
+      if(!api.model || api.model==='gpt-4o-mini' || api.model==='') api.model = p.model;
+      fillForm(); saveCfg(); renderPresets();
+      if(p.hint) toast(p.hint);
+    };
+    box.appendChild(b);
+  });
+  const active = S.cfg?.api?.preset;
+  $$('#presets button').forEach((b,i)=>{ if(Object.keys(S.presets)[i]===active) b.classList.add('on'); });
+}
+
+$('#btnTest').onclick = async ()=>{
+  const out = $('#testOut'); out.style.display='block'; out.textContent='测试中…';
+  try{
+    const r = await (await fetch('/api/test', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({api: S.cfg.api})})).json();
+    out.textContent = r.ok ? ('✓ 连接成功，模型回了：' + (r.text||'（空）')) : ('✗ ' + r.error);
+    if(r.ok){ setChip('dotApi','txtApi','on', S.cfg.api.model); toast('连接成功'); }
+    else toast('连接失败', true);
+  }catch(e){ out.textContent = '✗ ' + e.message; }
+};
+
+$('#btnModels').onclick = async ()=>{
+  toast('拉取模型列表…');
+  try{
+    const r = await (await fetch('/api/models')).json();
+    if(r.error){ toast(r.error, true); return; }
+    const list = $('#modelList'); list.innerHTML='';
+    (r.models||[]).forEach(m=>{ const o=document.createElement('option'); o.value=m; list.appendChild(o); });
+    toast(`拿到 ${r.models.length} 个模型`);
+  }catch(e){ toast('拉取失败：'+e.message, true); }
+};
+
+$('#btnQuit').onclick = async ()=>{
+  if(!confirm('关闭本地服务？网页会断开。')) return;
+  await fetch('/api/quit', {method:'POST'});
+  document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#93a6c8;font-family:sans-serif;">服务已关闭，可以关掉这个标签页了。</div>';
+};
+
+/* =========================================================
+   人设面板
+   ========================================================= */
+$('#btnGreeting').onclick = ()=>{
+  const g = getPath(S.cfg,'persona.greeting');
+  if(!g) return toast('还没写开场白', true);
+  inputBox.value = g; $('#counter').textContent = g.length+'字'; inputBox.focus();
+  toast('已插入输入框');
+};
+$('#btnPreview').onclick = async ()=>{
+  const out = $('#promptOut'); out.style.display='block'; out.textContent='加载中…';
+  try{
+    const r = await (await fetch('/api/prompt?text=' + encodeURIComponent(inputBox.value))).json();
+    out.textContent = r.prompt;
+  }catch(e){ out.textContent = e.message; }
+};
+$('#btnExportCfg').onclick = ()=>{
+  downloadJson('sky-companion-config.json', S.cfg);
+};
+$('#btnImportChar').onclick = ()=>{ S.pickMode='char'; $('#filePick').click(); };
+
+/* =========================================================
+   世界书
+   ========================================================= */
+function newEntry(){
+  return {id: 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+    title:'新条目', keywords:'', content:'', constant:false, regex:false, priority:0, enabled:true};
+}
+
+function renderBook(){
+  const list = $('#bookList');
+  const entries = getPath(S.cfg,'worldbook.entries') || [];
+  list.innerHTML='';
+  if(!entries.length){
+    list.innerHTML = '<p class="desc">还没有条目。点「＋ 新条目」，写一段设定和触发它的关键词。</p>';
+    return;
+  }
+  entries.forEach((e, idx)=>{
+    const card = document.createElement('div');
+    card.className = 'entry' + (e.enabled===false?' off':'');
+    card.innerHTML = `
+      <div class="ehead">
+        <input type="text" class="t" value="${esc(e.title||'')}" placeholder="条目标题">
+        <button class="del" title="删除">✕</button>
+      </div>
+      <div class="crow">
+        <span class="kw">关键词</span>
+        <input type="text" class="k" value="${esc(Array.isArray(e.keywords)?e.keywords.join(','):(e.keywords||''))}" placeholder="${e.regex?'多条用 || 分隔，如：牵.{0,4}着?手|并肩':'用逗号分隔，如：霞谷,蜡烛'}">
+      </div>
+      <div class="crow">
+        <label class="switch"><input type="checkbox" class="en" ${e.enabled===false?'':'checked'}> 启用</label>
+        <label class="switch"><input type="checkbox" class="ct" ${e.constant?'checked':''}> 常驻</label>
+        <label class="switch"><input type="checkbox" class="rx" ${e.regex?'checked':''}> 正则</label>
+        <span class="prwrap"><span class="kw">优先级</span>
+        <input type="number" class="pr" value="${Number(e.priority)||0}" min="0" max="100"></span>
+      </div>
+      <textarea class="c" placeholder="条目内容：设定、地点、角色关系、事件…">${esc(e.content||'')}</textarea>
+    `;
+    const title = card.querySelector('.t'), kw = card.querySelector('.k'), content = card.querySelector('.c');
+    const en = card.querySelector('.en'), ct = card.querySelector('.ct'), pr = card.querySelector('.pr');
+    const rx = card.querySelector('.rx');
+    title.addEventListener('input', ()=>{ e.title = title.value; scheduleSave(); });
+    kw.addEventListener('input', ()=>{ e.keywords = kw.value; scheduleSave(); });
+    content.addEventListener('input', ()=>{ e.content = content.value; scheduleSave(); });
+    en.addEventListener('change', ()=>{ e.enabled = en.checked; card.classList.toggle('off', !en.checked); scheduleSave(); });
+    ct.addEventListener('change', ()=>{ e.constant = ct.checked; scheduleSave(); });
+    if(rx) rx.addEventListener('change', ()=>{
+      e.regex = rx.checked; kw.placeholder = e.regex ? '多条用 || 分隔，如：牵.{0,4}着?手|并肩' : '用逗号分隔，如：霞谷,蜡烛';
+      scheduleSave();
+    });
+    pr.addEventListener('input', ()=>{ e.priority = Number(pr.value)||0; scheduleSave(); });
+    card.querySelector('.del').onclick = ()=>{
+      if(!confirm('删除「'+(e.title||'未命名')+'」？')) return;
+      const arr = getPath(S.cfg,'worldbook.entries');
+      const i = arr.indexOf(e); if(i>=0) arr.splice(i,1);
+      renderBook(); saveCfg();
+    };
+    list.appendChild(card);
+  });
+}
+
+/* =========================================================
+   记忆面板
+   ========================================================= */
+const MEM = {data:null};
+
+function fmtTime(ts){ const d=new Date(ts*1000); return `${d.getMonth()+1}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+
+async function loadMemory(){
+  try{
+    const r = await (await fetch('/api/memory')).json();
+    MEM.data = r;
+    const m = r.memory || {};
+    $('#memAuto').checked = !!m.enabled;
+    $('#memRounds').value = m.rounds || 8;
+    $('#memApi').value = (m.api==='sub') ? 'sub' : 'main';
+    $('#memDepth').value = m.context_depth || 20;
+    $('#memUseSum').checked = !!m.use_summaries;
+    $('#memUseArc').checked = !!m.use_archives;
+    const cover = r.covered||0, total = r.history_len||0;
+    const left = Math.max(0, (total-cover)>>1);
+    $('#memCover').textContent = `原对话 ${total} 条（${total?Math.floor(total/2):0} 轮），已被摘要覆盖 ${cover} 条；还有 ${left} 轮没整理。`;
+    if(!r.has_sub) $('#memApi').querySelector('option[value="sub"]').textContent = '副 API（还没配）';
+    renderMemSums(); renderMemArcs();
+  }catch(e){ toast('读取记忆失败：'+e.message); }
+}
+
+function renderMemSums(){
+  const list = $('#memSumList'), m = (MEM.data||{}).memory || {};
+  const sums = m.summaries || [];
+  list.innerHTML = '';
+  if(!sums.length){
+    list.innerHTML = '<p class="desc">还没有摘要。点「现在整理一次」，或者打开自动整理让它按轮数自己长。</p>';
+    renderArcPick();
+    return;
+  }
+  sums.slice().reverse().forEach(item=>{
+    const card = document.createElement('div');
+    card.className = 'entry';
+    card.innerHTML = `
+      <div class="ehead">
+        <span class="kw">${esc(fmtTime(item.ts))} · ${item.rounds||'?'} 轮${item.edited?' · 已编辑':''}</span>
+        <button class="del" title="删除">✕</button>
+      </div>
+      <textarea rows="6">${esc(item.text||'')}</textarea>
+      <div class="rowbtns" style="margin-top:6px;"><button class="smallbtn save">保存修改</button><span class="kw" style="align-self:center;">id ${esc(item.id)}</span></div>`;
+    const ta = card.querySelector('textarea');
+    card.querySelector('.save').onclick = async ()=>{
+      const r = await (await fetch('/api/memory/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,text:ta.value})})).json();
+      if(r.ok){ toast('已保存'); loadMemory(); } else toast('保存失败：'+(r.error||''), true);
+    };
+    card.querySelector('.del').onclick = async ()=>{
+      if(!confirm('删除这段摘要？（原对话不受影响）')) return;
+      const r = await (await fetch('/api/memory/summary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,delete:true})})).json();
+      if(r.ok){ toast('已删除'); loadMemory(); } else toast('删除失败：'+(r.error||''), true);
+    };
+    list.appendChild(card);
+  });
+  renderArcPick();
+}
+
+function renderArcPick(){
+  const box = $('#memArcPick'), m=(MEM.data||{}).memory||{}, sums=m.summaries||[];
+  if(!sums.length){ box.innerHTML=''; return; }
+  box.innerHTML = sums.map(x=>`<label class="switch" style="display:flex;margin-bottom:6px;"><input type="checkbox" class="arcpick" value="${esc(x.id)}"> ${esc(fmtTime(x.ts))} · ${x.rounds||'?'} 轮 · ${esc((x.text||'').slice(0,18))}…</label>`).join('');
+}
+
+function renderMemArcs(){
+  const list = $('#memArcList'), m=(MEM.data||{}).memory||{}, arcs=m.archives||[];
+  list.innerHTML='';
+  if(!arcs.length) return;
+  arcs.slice().reverse().forEach(item=>{
+    const card=document.createElement('div');
+    card.className='entry';
+    card.innerHTML=`<div class="ehead"><span class="kw">档案 · ${esc(fmtTime(item.ts))} · 合并 ${item.count||'?'} 条</span><button class="del" title="删除">✕</button></div>
+      <textarea rows="10">${esc(item.text||'')}</textarea>
+      <div class="rowbtns" style="margin-top:6px;"><button class="smallbtn save">保存修改</button></div>`;
+    const ta=card.querySelector('textarea');
+    card.querySelector('.save').onclick=async()=>{
+      const r=await (await fetch('/api/memory/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,text:ta.value})})).json();
+      if(r.ok){toast('已保存');loadMemory();}else toast('保存失败：'+(r.error||''),true);
+    };
+    card.querySelector('.del').onclick=async()=>{
+      if(!confirm('删除这份剧情档案？（原摘要不受影响）'))return;
+      const r=await (await fetch('/api/memory/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,delete:true})})).json();
+      if(r.ok){toast('已删除');loadMemory();}else toast('删除失败：'+(r.error||''),true);
+    };
+    list.appendChild(card);
+  });
+}
+
+if($('#btnMemReload')) $('#btnMemReload').onclick = loadMemory;
+if($('#btnMemSum')) $('#btnMemSum').onclick = async ()=>{
+  const b=$('#btnMemSum'); b.disabled=true; b.textContent='正在整理…';
+  try{
+    const r=await (await fetch('/api/memory/summarize',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+    if(r.ok){ toast('摘要已生成'); }
+    else { toast('没生成：'+(r.error||'未知'), true); addMsg('warn', '摘要没生成：'+(r.error||'未知')); }
+  }catch(e){ toast('失败：'+e.message,true); }
+  b.disabled=false; b.textContent='现在整理一次'; loadMemory();
+};
+if($('#btnMemArc')) $('#btnMemArc').onclick = async ()=>{
+  const ids = $$('.arcpick').filter(x=>x.checked).map(x=>x.value);
+  if(!ids.length){ toast('先勾选要合并的摘要', true); return; }
+  const b=$('#btnMemArc'); b.disabled=true; b.textContent='正在合并…';
+  try{
+    const r=await (await fetch('/api/memory/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})})).json();
+    if(r.ok) toast('剧情档案已生成'); else { toast('没生成：'+(r.error||''), true); addMsg('warn','合并失败：'+(r.error||'')); }
+  }catch(e){ toast('失败：'+e.message,true); }
+  b.disabled=false; b.textContent='合并成档案'; loadMemory();
+};
+[['#memAuto','enabled'],['#memRounds','rounds'],['#memApi','api'],['#memDepth','context_depth'],['#memUseSum','use_summaries'],['#memUseArc','use_archives']].forEach(([sel,key])=>{
+  const el=$(sel); if(!el) return;
+  el.addEventListener('change', async ()=>{
+    let v = el.type==='checkbox' ? el.checked : el.value;
+    if(el.type==='number') v = Number(v)||8;
+    await fetch('/api/memory/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:v})});
+    loadMemory();
+  });
+});
+
+
+$('#btnAddEntry').onclick = ()=>{
+  const arr = getPath(S.cfg,'worldbook.entries');
+  if(!Array.isArray(arr)) setPath(S.cfg,'worldbook.entries',[]);
+  getPath(S.cfg,'worldbook.entries').push(newEntry());
+  renderBook(); saveCfg();
+};
+$('#btnExportBook').onclick = ()=>{
+  downloadJson('worldbook.json', {entries: getPath(S.cfg,'worldbook.entries')||[]});
+};
+$('#btnImportBook').onclick = ()=>{ S.pickMode='book'; $('#filePick').click(); };
+$('#btnWbTest').onclick = async ()=>{
+  const text = $('#wbTestText').value.trim();
+  if(!text) return toast('先写一句话', true);
+  const r = await (await fetch('/api/worldbook/check?text='+encodeURIComponent(text))).json();
+  const box = $('#wbResult'); box.innerHTML='';
+  if(r.warns?.length){
+    const w=document.createElement('div'); w.className='res-line';
+    w.style.color='#a8542f';
+    w.textContent = '正则写法有问题，这条会被跳过：' + r.warns.map(x=>`${x.title} · ${x.pattern}`).join('；');
+    box.appendChild(w);
+  }
+  if(!r.active?.length){ box.appendChild(Object.assign(document.createElement('p'),{className:'desc',textContent:'没有条目被触发。'})); return; }
+  r.active.forEach(a=>{
+    const d=document.createElement('div'); d.className='res-line';
+    d.textContent = `${a.title}${a.constant?'（常驻）':''}${a.regex?'（正则）':''} · 命中：${a.hit||'—'} · 关键词：${a.keywords.join('、')||'—'}`;
+    box.appendChild(d);
+  });
+};
+
+
+function renderRewrite(){
+  const list = $('#rwList'); if(!list) return;
+  let rw = getPath(S.cfg,'rewrite');
+  if(!rw || typeof rw !== 'object'){ rw = {enabled:true, rules:[]}; setPath(S.cfg,'rewrite',rw); }
+  if(!Array.isArray(rw.rules)) rw.rules = [];
+  list.innerHTML = '';
+  if(!rw.rules.length){
+    list.innerHTML = '<p class="desc">还没有规则。点「＋ 新规则」，左边写正则、右边写要换成的内容。</p>';
+    return;
+  }
+  rw.rules.forEach((r, i)=>{
+    const row = document.createElement('div');
+    row.className = 'entry rule';
+    row.innerHTML = `
+      <div class="ehead">
+        <span class="kw" style="flex:1;">规则 ${i+1}</span>
+        <button class="del" title="删除">✕</button>
+      </div>
+      <div class="crow">
+        <span class="kw">正则</span>
+        <input type="text" class="p" value="${esc(r.pattern||'')}" placeholder="如：^1$ 或 你(们)?">
+      </div>
+      <div class="crow">
+        <span class="kw">换成</span>
+        <input type="text" class="t" value="${esc(r.to||'')}" placeholder="留空就是删掉；可用 \\1 引用括号内容">
+      </div>
+      <div class="crow">
+        <span class="kw">作用</span>
+        <select class="sc" style="flex:1;padding:5px 8px;font-size:12px;">
+          <option value="both">两边的字都换</option>
+          <option value="in">只换读到的话（喂给小光前）</option>
+          <option value="out">只换小光要说的话（打进游戏前）</option>
+        </select>
+        <label class="switch"><input type="checkbox" class="en" ${r.enabled===false?'':'checked'}> 启用</label>
+      </div>`;
+    const pEl=row.querySelector('.p'), tEl=row.querySelector('.t'),
+          scEl=row.querySelector('.sc'), enEl=row.querySelector('.en');
+    scEl.value = r.scope || 'both';
+    pEl.addEventListener('input', ()=>{ r.pattern = pEl.value; scheduleSave(); });
+    tEl.addEventListener('input', ()=>{ r.to = tEl.value; scheduleSave(); });
+    scEl.addEventListener('change', ()=>{ r.scope = scEl.value; scheduleSave(); });
+    enEl.addEventListener('change', ()=>{ r.enabled = enEl.checked; scheduleSave(); });
+    row.querySelector('.del').onclick = ()=>{
+      if(!confirm('删掉这条替换规则？')) return;
+      rw.rules.splice(i,1); renderRewrite(); saveCfg();
+    };
+    list.appendChild(row);
+  });
+}
+
+$('#btnAddRule') && ($('#btnAddRule').onclick = ()=>{
+  let rw = getPath(S.cfg,'rewrite');
+  if(!rw || typeof rw !== 'object'){ rw = {enabled:true, rules:[]}; setPath(S.cfg,'rewrite',rw); }
+  if(!Array.isArray(rw.rules)) rw.rules = [];
+  rw.rules.push({id:'r'+Date.now().toString(36), pattern:'', to:'', scope:'in', enabled:true});
+  renderRewrite(); saveCfg();
+});
+
+
+$('#btnRwHelp') && ($('#btnRwHelp').onclick = ()=>{
+  const b = $('#rwHelp'); if(!b) return;
+  const open = b.style.display !== 'none';
+  b.style.display = open ? 'none' : 'block';
+  $('#btnRwHelp').textContent = open ? '正则怎么写？' : '收起说明';
+});
+
+const RW_SAMPLES = [
+  {pattern:'^1$', to:'2', scope:'out', note:'整句只有「1」时换成「2」'},
+  {pattern:'^小光[：:]\\s*', to:'', scope:'out', note:'去掉小光自己加的名字前缀'},
+  {pattern:'（.*?）|\\(.*?\\)', to:'', scope:'out', note:'删掉括号里的动作描写'},
+  {pattern:'\\*+|☆|★', to:'', scope:'out', note:'删掉星号装饰'}
+];
+$('#btnRwSample') && ($('#btnRwSample').onclick = ()=>{
+  let rw = getPath(S.cfg,'rewrite');
+  if(!rw || typeof rw !== 'object'){ rw = {enabled:true, rules:[]}; setPath(S.cfg,'rewrite',rw); }
+  if(!Array.isArray(rw.rules)) rw.rules = [];
+  let added = 0;
+  RW_SAMPLES.forEach(x=>{
+    const dup = rw.rules.some(r=> (r.pattern||'') === x.pattern && (r.to||'') === x.to);
+    if(dup) return;
+    rw.rules.push({id:'r'+Date.now().toString(36)+added, pattern:x.pattern, to:x.to, scope:x.scope, enabled:true});
+    added++;
+  });
+  renderRewrite(); saveCfg();
+  toast(added ? `加了 ${added} 条示例规则，先看「试一下」跑不跑得动，不合口味就删` : '这几条示例都已经有了');
+});
+
+$('#btnRwProbe') && ($('#btnRwProbe').onclick = async ()=>{
+  const out = $('#rwProbeOut'); if(!out) return;
+  const text = ($('#rwProbe').value || '');
+  if(!text.trim()){ out.innerHTML = '<span class="rno">先在上面打一句话。</span>'; return; }
+  const scope = $('#rwProbeScope').value || 'in';
+  out.innerHTML = '<span class="rno">跑一下…</span>';
+  try{
+    const rw = getPath(S.cfg,'rewrite') || {};
+    const r = await (await fetch('/api/rewrite/test',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, scope, rules: rw.rules || []})})).json();
+    if(!r.ok){ out.innerHTML = `<span class="rerr">规则有错：${esc(r.error||'')}（这条会被跳过，其余照常）</span>`; return; }
+    let head = '';
+    if(r.hits === 0) head = '<span class="rno">没有一条规则命中这句话。常见的三个原因：①方向选错（规则设成「只换小光要说的话」，上面就要切到「小光要说的话」再试）；②写太窄（<code>^1$</code> 只认整句就一个 1 的那种句子）；③这条规则没勾「启用」。</span>';
+    else if(!r.changed) head = '<span class="rno">命中了，但换成的内容和原来一样。</span>';
+    else head = `命中 ${r.hits} 条，改后是：`;
+    out.innerHTML = head + (r.changed ? `<span class="rout">${esc(r.after)}</span>` : '');
+  }catch(e){ out.innerHTML = `<span class="rerr">跑失败：${esc(e.message)}</span>`; }
+});
+
+$('#btnExportProfile') && ($('#btnExportProfile').onclick = async ()=>{
+  try{
+    const r = await (await fetch('/api/profile/export',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+    const d = new Date(), pad = n=>String(n).padStart(2,'0');
+    downloadJson(`小光设定-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.json`, r);
+    toast('已导出，可以直接发朋友（里面没有 API Key）');
+  }catch(e){ toast('导出失败：'+e.message, true); }
+});
+$('#btnImportProfile') && ($('#btnImportProfile').onclick = ()=>{ S.pickMode='profile'; $('#filePick').click(); });
+
+$('#btnHealth') && ($('#btnHealth').onclick = async ()=>{
+  const box = $('#healthOut'); box.innerHTML = '<p class="desc">正在检查…</p>';
+  try{
+    const r = await (await fetch('/api/health')).json();
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'res-line';
+    head.style.fontWeight = '600';
+    head.textContent = `体检结果（${r.version}）：${r.summary}`;
+    box.appendChild(head);
+    (r.checks||[]).forEach(c=>{
+      const row = document.createElement('div');
+      row.className = 'res-line';
+      const mark = c.level==='ok' ? '✓' : (c.level==='warn' ? '!' : (c.level==='info' ? '·' : '✕'));
+      row.style.borderLeftColor = c.level==='ok' ? 'rgba(90,180,140,.7)' : (c.level==='warn' ? 'rgba(221,154,63,.7)' : (c.level==='info' ? 'rgba(120,160,200,.6)' : 'rgba(214,96,96,.8)'));
+      row.textContent = `${mark} ${c.name}　${c.note}`;
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = '<p class="desc">体检失败：'+esc(e.message)+'</p>'; }
+});
+
+
+async function loadUsage(){
+  try{
+    const u = await (await fetch('/api/usage')).json();
+    const money = v => (u.price.in||u.price.out) ? '¥'+v.toFixed(3) : '¥—（没设单价）';
+    const line = (k, txt) => `<div class="stat-line"><span class="k">${k}</span><span>${txt}</span></div>`;
+    const fmt = n => Number(n||0).toLocaleString();
+    $('#usageToday').innerHTML =
+      line('今日', `${u.today.calls} 次调用 · ${fmt(u.today.pt+u.today.ct)} token（入 ${fmt(u.today.pt)} / 出 ${fmt(u.today.ct)}）${u.today.fail?` · 失败 ${u.today.fail}`:''}`) +
+      line('今日花费', money(u.today.cost));
+    $('#usageTotal').innerHTML =
+      line('累计', `${u.total.calls} 次调用 · ${fmt(u.total.pt+u.total.ct)} token（入 ${fmt(u.total.pt)} / 出 ${fmt(u.total.ct)}）${u.total.fail?` · 失败 ${u.total.fail}`:''}`) +
+      line('累计花费', money(u.total.cost));
+    const list = $('#usageList'); list.innerHTML = '';
+    if(!(u.recent||[]).length){ list.innerHTML = '<p class="desc">还没有调用记录。</p>'; return; }
+    (u.recent||[]).slice(0,12).forEach(e=>{
+      const row = document.createElement('div');
+      row.className = 'res-line';
+      row.style.borderLeftColor = e.ok ? 'rgba(90,180,140,.65)' : 'rgba(214,96,96,.8)';
+      row.textContent = `${e.ts} · ${e.kind} · ${e.model||'—'} · ${fmt(e.pt)}+${fmt(e.ct)}${e.estimated?'≈':''} token · ${e.duration}s${e.ok?'':' · 失败：'+e.error}`;
+      list.appendChild(row);
+    });
+  }catch(e){ $('#usageToday').textContent = '读用量失败：'+e.message; }
+}
+$('#btnRollback') && ($('#btnRollback').onclick = async ()=>{
+  if(!confirm('回到上一次保存前的全部设置？人设、世界书、接口都会一起回退。')) return;
+  try{
+    const r = await (await fetch('/api/config/rollback', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    if(r.ok){ toast('已回滚，刷新一下页面'); setTimeout(()=>location.reload(), 900); }
+    else toast(r.error || '回滚失败', true);
+  }catch(e){ toast('回滚失败：'+e.message, true); }
+});
+$('#btnUsage') && ($('#btnUsage').onclick = () => { loadUsage(); toast('已刷新'); });
+
+/* =========================================================
+   文件导入
+   ========================================================= */
+$('#filePick').onchange = async (ev)=>{
+  const file = ev.target.files[0]; ev.target.value='';
+  if(!file) return;
+  let data;
+  try{ data = JSON.parse(await file.text()); }catch(e){ return toast('不是合法的 JSON 文件', true); }
+  if(S.pickMode==='book') importBook(data);
+  else if(S.pickMode==='char') importChar(data);
+  else if(S.pickMode==='profile') importProfileFile(data);
+};
+
+async function importProfileFile(data){
+  try{
+    const r = await (await fetch('/api/profile/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})})).json();
+    if(!r.ok){ toast('导入失败：'+(r.error||'未知'), true); return; }
+    toast('导入成功'+(r.version?`（来自 ${r.version}`:'')+(r.touched?`，${r.touched.length} 项`:'')+'）');
+    location.reload();
+  }catch(e){ toast('导入失败：'+e.message, true); }
+}
+
+function importBook(data){
+  // 兼容 {entries:{uid:{key,content,...}}}、{entries:[...]}、裸数组
+  let raw = [];
+  if(Array.isArray(data)) raw = data;
+  else if(data && Array.isArray(data.entries)) raw = data.entries;
+  else if(data && data.entries && typeof data.entries==='object') raw = Object.values(data.entries);
+  if(!raw.length) return toast('没找到 entries', true);
+  const mapped = raw.map((e, i)=>({
+    id: 'e'+Date.now().toString(36)+i,
+    title: e.title || e.comment || e.name || ('条目 '+(i+1)),
+    keywords: Array.isArray(e.keywords) ? e.keywords.join(',') :
+              Array.isArray(e.key) ? e.key.join(',') : (e.key||e.keywords||''),
+    content: e.content || e.value || '',
+    constant: !!(e.constant),
+    regex: !!(e.regex),
+    priority: Number(e.priority ?? e.order ?? e.insertion_order) || 0,
+    enabled: e.enabled !== false && e.disable !== true,
+  })).filter(e=>e.content);
+  const arr = getPath(S.cfg,'worldbook.entries') || [];
+  setPath(S.cfg,'worldbook.entries', arr.concat(mapped));
+  renderBook(); saveCfg();
+  toast(`导入 ${mapped.length} 条世界书`);
+}
+
+function importChar(data){
+  const c = data?.data || data;
+  const p = S.cfg.persona;
+  let count = 0;
+  const take = (k, src)=>{ if(src){ p[k]=src; count++; } };
+  take('name', c.name);
+  take('background', c.description || c.scenario);
+  take('personality', c.personality);
+  take('example', c.mes_example || c.example_dialogue);
+  take('greeting', c.first_mes || c.greeting);
+  if(c.system_prompt) S.cfg.chat.system_extra = c.system_prompt;
+  fillForm(); saveCfg();
+  toast(count ? `已导入角色卡（${count} 个字段）` : '这个文件里没识别到角色字段', !count);
+}
+
+function downloadJson(name, obj){
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  toast('已导出 ' + name);
+}
+
+/* =========================================================
+   自动面板
+   ========================================================= */
+async function setAuto(on){
+  setPath(S.cfg,'automation.enabled', on);
+  syncAutoUI(); saveCfg();
+  if(on){
+    await refreshGameStatus();
+    const win = $('#txtWin').textContent;
+    const ocr = $('#txtOcr').textContent;
+    if(win==='未找到窗口') toast('现在没找到光遇窗口，小光会一直等；游戏开好或取消最小化就会自动接上', true);
+    else if(ocr==='none' || ocr==='—') toast('读屏 OCR 还没就绪，先到「看屏」点「读一次 OCR」看具体原因', true);
+    else toast('小光已上线，网页最小化也会继续跑');
+  }else{
+    toast('小光已暂停');
+  }
+}
+$('#btnTopAuto').onclick = ()=> setAuto(!getPath(S.cfg,'automation.enabled'));
+$('#btnTopAuto2').onclick = ()=> setAuto(!getPath(S.cfg,'automation.enabled'));
+$('#btnTick').onclick = async ()=>{
+  const out = $('#tickOut'); out.style.display='block'; out.textContent='跑一轮…';
+  try{
+    const r = await (await fetch('/api/auto/tick', {method:'POST'})).json();
+    out.textContent = JSON.stringify(r, null, 2);
+    toast(r.ok ? (r.result ? '已生成回复' : '这一轮没有新聊天') : '出错', !r.ok);
+    pollLog();
+  }catch(e){ out.textContent = e.message; }
+};
+
+$('#btnDemo').onclick = async ()=>{
+  const text = $('#demoText').value.trim();
+  if(!text){ toast('先写一句旅人的话', true); return; }
+  const out = $('#demoOut'); out.style.display='block'; out.textContent='生成中…';
+  try{
+    const r = await (await fetch('/api/demo', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, send: $('#demoSend').checked})})).json();
+    out.textContent = r.ok ? ('小光：' + r.reply + (r.sent&&r.sent.length ? ('\n\n已打进游戏 '+r.sent.length+' 条') : '')) : ('✗ '+r.error);
+    toast(r.ok ? '试跑完成，看左边现场' : '试跑失败', !r.ok);
+    pollLog();
+  }catch(e){ out.textContent = e.message; toast('试跑失败', true); }
+};
+
+/* =========================================================
+   看屏面板
+   ========================================================= */
+function loadShot(){
+  const img = $('#shot');
+  img.src = '/api/game/screenshot?t=' + Date.now();
+  img.onload = ()=>{ $('#shotEmpty').style.display='none'; };
+  img.onerror = ()=>{ $('#shotEmpty').style.display='flex'; $('#shotEmpty').textContent='截图失败：窗口没找到或依赖没装好'; img.removeAttribute('src'); };
+}
+$('#btnShot').onclick = loadShot;
+$('#shotAuto').addEventListener('change', e=>{
+  clearInterval(S.shotTimer); S.shotTimer=null;
+  if(e.target.checked){ loadShot(); S.shotTimer = setInterval(loadShot, 5000); }
+});
+$('#btnOcr').onclick = async ()=>{
+  const out=$('#ocrOut'); out.style.display='block'; out.textContent='识别中…（第一次可能要等模型加载）';
+  try{
+    const r = await (await fetch('/api/game/ocr')).json();
+    if(r.error){ out.textContent=r.error; return; }
+    out.textContent = `OCR 引擎：${r.ocr}  尺寸：${r.image_size?.width}x${r.image_size?.height}` +
+      (r.foreground === false ? '\n⚠ 游戏不在前台：这一屏读到的不是游戏画面' : '') +
+      ((r.self_lines||[]).length ? `\n（其中 ${r.self_lines.length} 行是小光自己刚说的，已在下面标出）` : '') + '\n\n' +
+      (r.texts||[]).map(t=>{const n=(r.named||[]).find(x=>x.text && t.text.includes(x.text)); return `[${t.y}] ${n?('〔'+n.name+'〕'):''}${t.text}`;}).join('\n') +
+      `\n\n—— 判定为聊天（${(r.chat||[]).length} 行）——\n` + (r.chat||[]).join('\n');
+  }catch(e){ out.textContent = e.message; }
+};
+$('#btnDiag').onclick = async ()=>{
+  const box = $('#diagOut');
+  box.style.display='block';
+  box.innerHTML = '<p class="desc">在跑：截一张 → 按开聊天键 → 再截 → 敲 SKYTEST → 再截。跑的时候别动鼠标键盘。</p>';
+  try{
+    const key = document.querySelector("select[data-path='game.open_key']").value || 'enter';
+    const r = await (await fetch('/api/game/diag', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({open_key: key})})).json();
+    box.innerHTML='';
+    (r.steps||[]).forEach(s=>{
+      const line = document.createElement('div');
+      line.className='res-line';
+      line.style.borderLeftColor = s.ok ? '#54d6a8' : '#e0714d';
+      line.textContent = (s.ok?'✔ ':'✖ ') + s.name + '：' + (s.note||'');
+      box.appendChild(line);
+    });
+    (r.shots||[]).forEach(sh=>{
+      if(!sh.data) return;
+      const wrap = document.createElement('div');
+      wrap.style.margin='10px 0';
+      const cap = document.createElement('div');
+      cap.className='desc';
+      cap.textContent = sh.title + (sh.diff ? '（与上一张差异 ' + sh.diff + '%）' : '');
+      const img = document.createElement('img');
+      img.src = sh.data;
+      img.style.width='100%';
+      img.style.borderRadius='10px';
+      img.style.border='1px solid #22304a';
+      wrap.appendChild(cap); wrap.appendChild(img);
+      box.appendChild(wrap);
+    });
+  }catch(e){ box.innerHTML='<p class="desc">'+esc(e.message)+'</p>'; }
+};
+
+$('#btnSelfCheck').onclick = async ()=>{
+  const box = $('#checkOut');
+  box.style.display='block';
+  box.innerHTML = '<p class="desc">在跑：找窗口 → 抢焦点 → 按一下空格 → 发一行字…（这一步会抢走前台，跑完再看网页）</p>';
+  try{
+    const r = await (await fetch('/api/game/selfcheck', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({key:'space', text:'小光在这'})})).json();
+    box.innerHTML='';
+    (r.steps||[]).forEach(s=>{
+      const line = document.createElement('div');
+      line.className='res-line';
+      line.style.borderLeftColor = s.ok ? '#54d6a8' : '#e0714d';
+      line.textContent = (s.ok?'✔ ':'✖ ') + s.name + '：' + (s.note||'');
+      box.appendChild(line);
+    });
+    if(r.error){ const e=document.createElement('div'); e.className='res-line'; e.style.borderLeftColor='#e0714d'; e.textContent='✖ '+r.error; box.appendChild(e); }
+  }catch(e){ box.innerHTML='<p class="desc">'+esc(e.message)+'</p>'; }
+};
+
+async function loadClients(){
+  const box = $('#winClients'); if(!box) return;
+  try{
+    const r = await (await fetch('/api/game/windows')).json();
+    if(r.error){ box.innerHTML = `<div class="cempty">${esc(r.error)}</div>`; return; }
+    const sky = r.sky || [];
+    const cur = (r.current||'').trim();
+    if(!sky.length){
+      box.innerHTML = '<div class="cempty">没检测到光遇窗口（国服 / 国际服都没开，或最小化了）</div>';
+      return;
+    }
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'cempty';
+    head.style.margin = '0 0 6px';
+    head.textContent = sky.length > 1 ? `检测到 ${sky.length} 个光遇窗口，点哪个就锁哪个：` : '点一下锁定这个窗口：';
+    box.appendChild(head);
+    sky.forEach(w=>{
+      const row = document.createElement('div');
+      row.className = 'crow' + (cur && cur === w.title ? ' cur' : '');
+      const isGj = w.kind === '国际服';
+      row.innerHTML = `<span class="ctag${isGj?' gj':''}">${esc(w.kind||'光遇')}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(w.title)}</span>
+        <span style="color:#8aa0b8;font-size:11px;">${w.width}×${w.height}</span>
+        <span class="cnow">${cur===w.title?'当前':''}</span>`;
+      row.onclick = async ()=>{
+        await fetch('/api/game/window',{method:'POST',headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({title: w.title})});
+        const input = document.querySelector("input[data-path='game.window_title']");
+        if(input) input.value = w.title;
+        setPath(S.cfg,'game.window_title', w.title);
+        toast('已锁到' + (w.kind||'光遇') + '：' + w.title);
+        loadClients(); refreshGameStatus();
+      };
+      box.appendChild(row);
+    });
+  }catch(e){ box.innerHTML = `<div class="cempty">列不出来：${esc(e.message)}</div>`; }
+}
+
+document.addEventListener('change', async (e)=>{
+  const t = e.target;
+  if(!t || t.dataset.path !== 'game.window_title') return;
+  const title = (t.value || '').trim();
+  try{
+    const r = await (await fetch('/api/game/window',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({title})})).json();
+    if(r && r.title !== undefined){
+      t.value = r.title;
+      setPath(S.cfg,'game.window_title',r.title);
+      if(r.note) toast(r.note);
+      else if(r.matched && r.title !== title) toast('已对上：'+r.title);
+    }
+    refreshGameStatus();
+  }catch(err){}
+});
+
+$('#btnWinList').onclick = async ()=>{
+  const box = $('#winList');
+  box.innerHTML = '<p class="desc">枚举中…</p>';
+  try{
+    const r = await (await fetch('/api/game/windows')).json();
+    if(r.error){ box.innerHTML = '<p class="desc">'+esc(r.error)+'</p>'; return; }
+    box.innerHTML='';
+    const cur = (r.current||'').toLowerCase();
+    (r.windows||[]).forEach(w=>{
+      const row = document.createElement('div');
+      row.className = 'res-line';
+      row.style.cursor = 'pointer';
+      row.textContent = `${w.title}　${w.width}×${w.height}${w.minimized?'（最小化）':''}`;
+      if(w.title.toLowerCase() === cur) row.style.borderLeftColor = '#54d6a8';
+      row.onclick = async ()=>{
+        await fetch('/api/game/window', {method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({title: w.title})});
+        const input = document.querySelector("input[data-path='game.window_title']");
+        if(input) input.value = w.title;
+        toast('已锁定：' + w.title);
+        refreshGameStatus();
+      };
+      box.appendChild(row);
+    });
+    if(!(r.windows||[]).length) box.innerHTML = '<p class="desc">没枚举到窗口</p>';
+  }catch(e){ box.innerHTML = '<p class="desc">'+esc(e.message)+'</p>'; }
+};
+
+$('#btnFocus').onclick = async ()=>{
+  const r = await (await fetch('/api/game/focus', {method:'POST'})).json();
+  toast(r.ok ? '已聚焦' : (r.error||'聚焦失败'), !r.ok);
+};
+$('#btnKey').onclick = async ()=>{
+  const out=$('#keyOut'); out.style.display='block';
+  const r = await (await fetch('/api/game/key', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({key: $('#keySel').value, duration_ms: Number($('#keyMs').value)||80})})).json();
+  out.textContent = r.ok ? r.result : r.error; if(!r.ok) toast(r.error, true);
+};
+$('#btnOpenChat').onclick = async ()=>{
+  const out=$('#keyOut'); out.style.display='block';
+  const r = await (await fetch('/api/game/key', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({key:'enter', duration_ms:35})})).json();
+  out.textContent = r.ok ? ('已按 enter：' + r.result) : r.error;
+};
+
+
+/* ---- 首启引导 ---- */
+async function initOnboard(){
+  const ob = $("#firstRun"); if(!ob) return;
+  if(getPath(S.cfg,"ui.onboard_done")){ ob.style.display="none"; const l=document.querySelector("#log #onboard"); if(l) l.style.display="none"; return; }
+  const api = S.cfg.api || {};
+  const apiOk = !!(api.base_url && api.api_key && api.model);
+  $("#obDot1").classList.toggle("ok", apiOk);
+  let tested = false;
+  try{ const u = await (await fetch("/api/usage")).json(); tested = (u.total && u.total.calls > 0); }catch(e){}
+  $("#obDot2").classList.toggle("ok", apiOk && tested);
+  $("#obDot3").classList.toggle("ok", !!getPath(S.cfg,"automation.enabled"));
+}
+function gotoTab(tab){
+  const b = document.querySelector('#tabs button[data-tab="'+tab+'"]');
+  if(b) b.click();
+}
+$("#obGo1") && ($("#obGo1").onclick = ()=>gotoTab("api"));
+$("#obGo2") && ($("#obGo2").onclick = ()=>{ gotoTab("api"); setTimeout(()=>{ const b=$("#btnTest"); if(b) b.scrollIntoView({block:"center"}); }, 200); });
+$("#obGo3") && ($("#obGo3").onclick = ()=>{ const c=$("#autoEnabled"); if(c && !c.checked){ c.checked = true; c.dispatchEvent(new Event("change",{bubbles:true})); } });
+$("#obClose") && ($("#obClose").onclick = async ()=>{
+  setPath(S.cfg,"ui.onboard_done", true);
+  await saveCfg(); $("#firstRun").style.display="none"; const l=document.querySelector("#log #onboard"); if(l) l.style.display="none"; toast("已收起，想再看就把 config.json 的 ui.onboard_done 删掉");
+});
+
+/* =========================================================
+   Tab 切换
+   ========================================================= */
+$('#tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-tab]'); if(!btn) return;
+  $$('#tabs button').forEach(b=>b.classList.toggle('active', b===btn));
+  $$('.panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+btn.dataset.tab));
+  if(btn.dataset.tab==='memory') loadMemory();
+  if(btn.dataset.tab==='game') loadClients();
+});
+
+/* =========================================================
+   启动
+   ========================================================= */
+async function refreshDiag(){
+  try{
+    const st = await (await fetch('/api/state')).json();
+    const d = st.diag || {}, el = $('#liveDiag');
+    if(!el || !d.ts) return;
+    const t = new Date(d.ts*1000);
+    const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0'), ss = String(t.getSeconds()).padStart(2,'0');
+    el.textContent = `最近一次检查 ${hh}:${mm}:${ss} · ${d.step||''}`;
+  }catch(e){}
+}
+
+async function probe(){
+  try{
+    const r = await (await fetch('/api/auto/probe')).json();
+    const lines = (r.steps||[]).map(s=>`${s.ok?'✓':'✗'} ${s.name}：${s.note}`);
+    addMsg('info', '为什么没回复：\n' + lines.join('\n'));
+  }catch(e){ toast('检查失败：'+e.message); }
+}
+
+async function boot(){
+  try{
+    const st = await (await fetch('/api/state')).json();
+    S.cfg = st.config; S.presets = st.presets || {};
+    S.lastLog = st.lastLogId || 0;
+    $$('.msg', logBox).forEach(el=>el.remove());
+    (st.log||[]).forEach(it=>{
+      if(['system','info','error','game','npc','user','warn'].includes(it.role)) addMsg(it.role, it.text, {actions: it.role==='npc', sent: it.sent||false, verify: it.verify});
+    });
+    // 每一块单独兜底：某一块画不出来也不该让整个页面罢工
+    [['fillForm',fillForm],['bindInputs',bindInputs],['renderPresets',renderPresets],
+     ['renderBook',renderBook],['renderRewrite',renderRewrite],['loadUsage',loadUsage],['loadShots',loadShots],['initOnboard',initOnboard]].forEach(([name,fn])=>{
+      try{ fn(); }catch(e){ console.warn(name+' 渲染失败', e); }
+    });
+    $('#toGame').checked = true;
+    refreshGameStatus();
+    setInterval(refreshGameStatus, 5000);
+    setInterval(pollLog, 1500);
+    setInterval(refreshDiag, 3000);
+    const pb = $('#btnProbe'); if(pb) pb.addEventListener('click', probe);
+    if(st.fake) toast('演示模式：不会连接真实游戏');
+  }catch(e){
+    logBox.innerHTML = '<div class="msg error">加载失败：'+esc(e.message)+'（确认 app.py 还在运行）</div>';
+  }
+}
+boot();
+</script>
+</body>
+</html>
