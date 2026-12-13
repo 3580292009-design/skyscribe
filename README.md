@@ -1,3 +1,7 @@
+原作者是Aevella（小红书第十七天）老师，本项目二改自Aevella/sky-pc-mcp-companion，如禁止二改请联系我删除
+感谢小砚提供代码支持，记忆区参考了MOM系喵喵电波QR的大总结提示词，美化关键词来自令火老师，感谢以上老师
+
+
 # SkyScribe
 
 A local, screen-reading chat companion for *Sky* on Windows. It watches the game's chat area, lets a
